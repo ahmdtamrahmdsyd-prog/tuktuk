@@ -1,0 +1,505 @@
+<!DOCTYPE html>
+<html lang="ar" dir="rtl">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<title>توك توك زعبولا</title>
+<style>
+html,body{margin:0;overflow:hidden;background:#1a1410;height:100%;font-family:Cairo,system-ui,sans-serif;-webkit-user-select:none;user-select:none;touch-action:none}
+canvas{width:100vw;height:100vh;display:block;touch-action:none}
+#boot{position:fixed;inset:0;z-index:9999;background:#14110e;color:#f3ece0;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px}
+#boot .t{font-size:26px;font-weight:900;color:#f0d24a}
+#boot .s{font-size:15px;color:#c2b394}
+#boot .bar{width:64%;max-width:320px;height:8px;border-radius:6px;background:#2f2a24;overflow:hidden}
+#boot .bar i{display:block;height:100%;width:5%;background:linear-gradient(90deg,#5fd08a,#f0d24a);animation:crawl 30s linear forwards}
+@keyframes crawl{from{width:5%}to{width:88%}}
+#err{display:none;position:fixed;left:0;right:0;top:0;z-index:10000;background:#7d1f18;color:#fff;font-family:monospace;font-size:12px;padding:8px 10px;white-space:pre-wrap;max-height:45%;overflow:auto}
+#hud{position:fixed;top:10px;right:10px;z-index:50;color:#f0d24a;font-weight:900;font-size:15px;background:rgba(20,17,14,.55);border:2px solid #f0d24a;border-radius:12px;padding:6px 12px;display:none}
+#pads{position:fixed;inset:auto 0 0 0;z-index:60;display:none;justify-content:space-between;padding:14px 16px 22px}
+#pads .g{display:flex;gap:10px}
+#pads b{width:74px;height:74px;border-radius:50%;background:rgba(240,210,74,.85);color:#241d0c;font-size:26px;display:flex;align-items:center;justify-content:center;border:3px solid #fff8e0;box-shadow:0 4px 12px rgba(0,0,0,.4)}
+#pads b.on{background:#fff}
+</style>
+<script src="2-babylon.js"></script>
+<script src="5-loaders.js"></script>
+
+<script>
+/* ===== مولّد واجهة مصرية (قوسات) — نسخة قابلة للتكرار ===== */
+(function (TK) {
+  'use strict';
+
+  const CACHE = new WeakMap();
+
+  function mats(scene) {
+    if (CACHE.has(scene)) return CACHE.get(scene);
+    function dyn(w, h, draw) {
+      const t = new BABYLON.DynamicTexture('t', { width: w, height: h }, scene, false);
+      draw(t.getContext(), w, h); t.update(false);
+      return t;
+    }
+    const plaster = new BABYLON.StandardMaterial('plaster', scene);
+    plaster.diffuseTexture = dyn(256, 256, function (c, w, h) {
+      c.fillStyle = '#ffffff'; c.fillRect(0, 0, w, h);
+      for (let i = 0; i < 2600; i++) {
+        const v = 226 + Math.floor(Math.random() * 29);
+        c.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',0.55)';
+        c.fillRect(Math.random() * w, Math.random() * h, 2 + Math.random() * 4, 2 + Math.random() * 4);
+      }
+      // بقع رطوبة/شروخ خفيفة
+      for (let i = 0; i < 12; i++) {
+        const v = 200 + Math.floor(Math.random() * 26);
+        c.fillStyle = 'rgba(' + v + ',' + v + ',' + v + ',0.30)';
+        c.beginPath();
+        c.ellipse(Math.random() * w, Math.random() * h, 10 + Math.random() * 26, 8 + Math.random() * 20, Math.random() * 3, 0, 7);
+        c.fill();
+      }
+    });
+    plaster.specularColor = new BABYLON.Color3(0.03, 0.03, 0.03);
+
+    const M = {};
+    function m(name, hex, em) {
+      const mm = new BABYLON.StandardMaterial(name, scene);
+      mm.diffuseColor = BABYLON.Color3.FromHexString(hex);
+      mm.specularColor = new BABYLON.Color3(0.06, 0.06, 0.06);
+      if (em) mm.emissiveColor = BABYLON.Color3.FromHexString(hex).scale(em);
+      M[name] = mm;
+    }
+    m('trim', '#efe8d8');
+    m('glass', '#0e161b');
+    M.glass.specularColor = new BABYLON.Color3(0.5, 0.55, 0.6);
+    m('shutter', '#3d5a3f');
+    m('shutterB', '#5a4632');
+    m('iron', '#242422');
+    m('shopDark', '#4a3524');
+    m('shopGlow', '#ffd9a0', 0.30);
+    m('curbY', '#d9b02c');
+    m('curbB', '#26261f');
+    m('tank', '#a8adb2');
+    m('pole', '#2f2f2d');
+    m('lamp', '#ffe9c4', 0.30);
+    M.awn = ['#b23b3b', '#2f6b4f', '#3b5f8a'].map(function (hex, i) { m('awn' + i, hex); return M['awn' + i]; });
+    const out = { plaster: plaster, M: M };
+    CACHE.set(scene, out);
+    return out;
+  }
+
+  const SIGN_TEXTS = ['كشري التحرير', 'فول وطعمية', 'قهوة بلدي', 'بقالة', 'صيدلية', 'حلاق', 'عطارة', 'فكهاني', 'فرن', 'مشويات'];
+  let SIGN_MATS = null, CLOTH_MATS = null, BACK_MAT = null;
+  function sharedMats(scene) {
+    if (SIGN_MATS) return;
+    {
+      const t = new BABYLON.DynamicTexture('bckt', { width: 256, height: 256 }, scene, false);
+      const c = t.getContext();
+      c.fillStyle = '#ffffff'; c.fillRect(0, 0, 256, 256);
+      c.fillStyle = 'rgba(30,34,40,0.72)';
+      for (let y = 14; y < 246; y += 46) for (let x = 12; x < 246; x += 44) c.fillRect(x, y, 22, 30);
+      t.update(false);
+      const bm = new BABYLON.StandardMaterial('bckm', scene);
+      bm.diffuseTexture = t;
+      bm.diffuseColor = new BABYLON.Color3(0.92, 0.88, 0.80);
+      bm.specularColor = new BABYLON.Color3(0.04, 0.04, 0.04);
+      BACK_MAT = bm;
+    }
+    SIGN_MATS = SIGN_TEXTS.map(function (txt, i) {
+      const t = new BABYLON.DynamicTexture('sg' + i, { width: 512, height: 128 }, scene, false);
+      const c = t.getContext();
+      const bg = ['#c0392b', '#1f4e79', '#2f6b4f'][i % 3];
+      c.fillStyle = bg; c.fillRect(0, 0, 512, 128);
+      c.strokeStyle = 'rgba(255,255,255,0.5)'; c.lineWidth = 6; c.strokeRect(5, 5, 502, 118);
+      c.fillStyle = '#fff'; c.font = 'bold 58px Cairo, Tahoma, sans-serif';
+      c.textAlign = 'center'; c.textBaseline = 'middle';
+      c.fillText(txt, 256, 68);
+      t.update(false);
+      const m = new BABYLON.StandardMaterial('sgm' + i, scene);
+      m.diffuseTexture = t; m.emissiveTexture = t;
+      m.emissiveColor = new BABYLON.Color3(0.34, 0.32, 0.30);
+      return m;
+    });
+    CLOTH_MATS = ['#c0392b', '#2980b9', '#e8c33a', '#27ae60', '#ecf0f1'].map(function (hex, i) {
+      const m = new BABYLON.StandardMaterial('clm' + i, scene);
+      m.diffuseColor = BABYLON.Color3.FromHexString(hex);
+      m.backFaceCulling = false;
+      return m;
+    });
+  }
+
+  TK.buildFacade = function (scene, opts) {
+    const o = opts || {};
+    const rnd = o.rnd || Math.random;
+    const { plaster, M } = mats(scene);
+    const W = o.w || 10, D = o.d || 12, FLOORS = o.floors || 5;
+    const FH = o.floorH || 3.2;
+    const rot = o.rot || 0;
+    const cx = o.x || 0, cz = o.z || 0;
+    const tint = BABYLON.Color3.FromHexString(o.tint || '#efe6d2');
+    const H = FLOORS * FH;
+
+    const root = new BABYLON.TransformNode('bld', scene);
+    root.position.set(cx, 0, cz);
+    root.rotation.y = rot;
+
+    const groups = new Map();
+    function put(mat, mesh) {
+      const k = mat.name;
+      let g = groups.get(k);
+      if (!g) { g = { mat: mat, list: [] }; groups.set(k, g); }
+      g.list.push(mesh);
+    }
+    function box(mat, w, h, d, x, y, z, rz, rx) {
+      const b = BABYLON.MeshBuilder.CreateBox('b', { width: w, height: h, depth: d }, scene);
+      b.position.set(x, y, z);
+      if (rz) b.rotation.z = rz;
+      if (rx) b.rotation.x = rx;
+      b.parent = root;
+      put(mat, b);
+      return b;
+    }
+    const zFront = D / 2;   // الواجهة على +z محليًا
+
+    // بدن
+    {
+      const m = BABYLON.MeshBuilder.CreateBox('body', { width: W, height: H - FH, depth: D }, scene);
+      m.position.set(0, FH + (H - FH) / 2, 0);
+      m.parent = root;
+      const pm = new BABYLON.StandardMaterial('pm' + Math.round(cx) + '_' + Math.round(cz), scene);
+      pm.diffuseColor = tint;
+      pm.specularColor = new BABYLON.Color3(0.05, 0.05, 0.05);
+      pm.ambientColor = new BABYLON.Color3(0, 0, 0);
+      const u = W / 3, v = (H - FH) / 3, dd = D / 3;
+      m.faceUV = [new BABYLON.Vector4(0, 0, dd, v), new BABYLON.Vector4(0, 0, dd, v),
+        new BABYLON.Vector4(0, 0, u, v), new BABYLON.Vector4(0, 0, u, v),
+        new BABYLON.Vector4(0, 0, u, dd), new BABYLON.Vector4(0, 0, u, dd)];
+      m.material = pm;
+      m.receiveShadows = true;
+      m.isPickable = false;
+      if (o.shadowGen) o.shadowGen.addShadowCaster(m);
+    }
+
+    // ضهر العمارة: شبابيك بدل حيطة فاضية
+    {
+      sharedMats(scene);
+      const bh = H - FH;
+      const bp = BABYLON.MeshBuilder.CreatePlane('bck', { width: W, height: bh }, scene);
+      bp.position.set(0, FH + bh / 2, -zFront - 0.03);
+      bp.rotation.y = Math.PI;
+      bp.parent = root;
+      const t2 = BACK_MAT.diffuseTexture;
+      bp.material = BACK_MAT;
+      bp.uvs = null;
+      bp.isPickable = false;
+    }
+
+    // الدور الأرضي: قوسات + محلات
+    const BAYS = Math.max(2, Math.round(W / 3.4));
+    const bayW = W / BAYS, openW = bayW - 1.0;
+    for (let i = 0; i < BAYS; i++) {
+      const lx = -W / 2 + bayW * (i + 0.5);
+      box(M.trim, 0.55, FH, 1.0, lx - bayW / 2 + 0.28, FH / 2, zFront - 0.5);
+      box(M.trim, openW + 0.9, 0.2, 1.0, lx, FH - 0.1, zFront - 0.5);
+      const r = openW / 2 + 0.18, segs = 10;
+      for (let a = 0; a < segs; a++) {
+        const ang = Math.PI * (a + 0.5) / segs;
+        const segLen = (Math.PI * r) / segs + 0.06;
+        box(M.trim, segLen, 0.3, 0.95, lx + Math.cos(ang) * r, FH - 1.05 + Math.sin(ang) * r, zFront - 0.5, ang + Math.PI / 2);
+      }
+      box(M.shopDark, openW + 0.2, FH - 0.9, 0.1, lx, (FH - 0.9) / 2, zFront - 2.4);
+      box(M.shopGlow, openW - 0.4, 0.14, 0.12, lx, FH - 1.0, zFront - 2.3);
+      box(M.shopGlow, openW - 0.5, 0.1, 0.1, lx, 0.55, zFront - 2.3);
+      const awn = M.awn[Math.floor(rnd() * 3)];
+      box(awn, openW + 0.6, 0.05, 1.20, lx, FH - 1.55, zFront + 0.56, 0, -0.31);   // مظلة مايلة ١٨° بعمق ١.٢م وسُمك ٥سم
+      box(awn, openW + 0.6, 0.30, 0.05, lx, FH - 1.78, zFront + 1.14);             // كسوة المظلة
+      box(M.trim, 0.06, FH - 1.62, 0.06, lx - openW / 2 - 0.22, (FH - 1.62) / 2, zFront + 1.12);  // عمود رفيع شمال
+      box(M.trim, 0.06, FH - 1.62, 0.06, lx + openW / 2 + 0.22, (FH - 1.62) / 2, zFront + 1.12);  // عمود رفيع يمين
+      // يافطة
+      if (rnd() < 0.85) {
+        sharedMats(scene);
+        const sm = SIGN_MATS[Math.floor(rnd() * SIGN_MATS.length)];
+        const pl = BABYLON.MeshBuilder.CreatePlane('sign', { width: openW + 0.4, height: 0.85 }, scene);
+        pl.position.set(lx, FH + 0.55, zFront + 0.30);
+        pl.parent = root;
+        pl.material = sm;
+        pl.isPickable = false;
+      }
+    }
+
+    // الأدوار العليا
+    const nWin = Math.max(3, Math.round(W / 2.6));
+    const shutter = (rnd() < 0.5) ? M.shutter : M.shutterB;
+    const balconyFloor = 1 + Math.floor(rnd() * 2); // كل كام دور بلكونة
+    for (let f = 1; f < FLOORS; f++) {
+      const y0 = f * FH;
+      box(M.trim, W + 0.4, 0.2, 0.34, 0, y0 + 0.02, zFront + 0.08);
+      for (let i = 0; i < nWin; i++) {
+        const wx = -W / 2 + (W / nWin) * (i + 0.5);
+        const wy = y0 + 1.75;
+        box(M.glass, 1.0, 1.5, 0.1, wx, wy, zFront - 0.12);
+        box(M.trim, 1.16, 0.1, 0.16, wx, wy + 0.8, zFront - 0.06);
+        box(M.trim, 1.16, 0.1, 0.16, wx, wy - 0.8, zFront - 0.06);
+        box(M.trim, 0.1, 1.6, 0.16, wx - 0.53, wy, zFront - 0.06);
+        box(M.trim, 0.1, 1.6, 0.16, wx + 0.53, wy, zFront - 0.06);
+        box(M.trim, 1.3, 0.12, 0.24, wx, wy - 0.87, zFront + 0.06);
+        if (rnd() < 0.6) {
+          box(shutter, 0.26, 1.55, 0.07, wx - 0.62, wy, zFront + 0.03);
+          box(shutter, 0.26, 1.55, 0.07, wx + 0.62, wy, zFront + 0.03);
+        }
+      }
+      if (f % balconyFloor === 0) {
+        const bw = Math.min(W * 0.55, 4.6);
+        box(M.trim, bw, 0.16, 0.95, 0, y0 + 0.78, zFront + 0.48);
+        box(M.iron, bw, 0.07, 0.07, 0, y0 + 1.62, zFront + 0.92);
+        for (let b = 0; b <= 12; b++) {
+          box(M.iron, 0.04, 0.85, 0.04, -bw / 2 + (b / 12) * bw, y0 + 1.2, zFront + 0.92);
+        }
+        box(M.iron, 0.07, 0.07, 0.9, -bw / 2, y0 + 1.62, zFront + 0.48);
+        box(M.iron, 0.07, 0.07, 0.9, bw / 2, y0 + 1.62, zFront + 0.48);
+        sharedMats(scene);
+        for (let cl = 0; cl < 5; cl++) {
+          const cm = CLOTH_MATS[(cl + f) % 5];
+          const p = BABYLON.MeshBuilder.CreatePlane('cloth', { width: 0.45, height: 0.7, sideOrientation: BABYLON.Mesh.DOUBLESIDE }, scene);
+          p.position.set(-bw / 2 + 0.5 + cl * ((bw - 1) / 4), y0 + 1.25, zFront + 0.95);
+          p.parent = root;
+          p.material = cm;
+          p.isPickable = false;
+        }
+      }
+      if (f % 2 === 0) box(M.trim, 0.85, 0.55, 0.4, -W / 2 + 1.2, y0 + 2.55, zFront + 0.22);
+    }
+
+    // سطح
+    box(M.trim, W, 0.22, D, 0, H + 0.11, 0);          // بلاطة السطح
+    box(M.trim, W + 0.3, 0.8, 0.3, 0, H + 0.4, zFront - 0.15);
+    box(M.trim, 0.3, 0.8, D, -W / 2 + 0.15, H + 0.4, 0);
+    box(M.trim, 0.3, 0.8, D, W / 2 - 0.15, H + 0.4, 0);
+    const nTank = 1 + Math.floor(rnd() * 3);
+    for (let t = 0; t < nTank; t++) {
+      const tk = BABYLON.MeshBuilder.CreateCylinder('tank', { diameter: 1.2, height: 1.3, tessellation: 10 }, scene);
+      tk.position.set(-W / 2 + 1.5 + t * 2.6, H + 1.05, (t % 2 ? 1.5 : -1.5));
+      tk.parent = root;
+      put(M.tank, tk);
+    }
+
+    // دمج داخل المبنى
+    groups.forEach(function (g) {
+      if (g.list.length < 2) { g.list[0].material = g.mat; g.list[0].isPickable = false; if (o.shadowGen) o.shadowGen.addShadowCaster(g.list[0]); return; }
+      const merged = BABYLON.Mesh.MergeMeshes(g.list, true, true, undefined, false, false);
+      if (!merged) return;
+      merged.material = g.mat;
+      merged.isPickable = false;
+      merged.receiveShadows = true;
+      if (o.shadowGen) o.shadowGen.addShadowCaster(merged);
+    });
+
+    return root;
+  };
+})(window.TK = window.TK || {});
+
+</script>
+</head>
+<body>
+<div id="boot"><div class="t">توك توك زعبولا</div><div class="s" id="bs">بيحمّل...</div><div class="bar"><i id="bb"></i></div><div class="s" id="bp" style="font-size:13px;opacity:.7">5%</div></div>
+<div id="err"></div>
+<div id="hud">٠ كم/س</div>
+<div id="pads"><div class="g"><b id="L">◀</b></div><div class="g"><b id="R">▶</b></div><div class="g"><b id="B">⏹</b><b id="F">▲</b></div></div>
+<canvas id="c"></canvas>
+<script>
+(function(){
+  var errBox=document.getElementById('err');
+  function showErr(m){errBox.style.display='block';errBox.textContent+=(errBox.textContent?'\n':'')+m;console.error(m);}
+  window.onerror=function(m,src,l,c,e){var st=(e&&e.stack)?('\n'+e.stack.split('\n').slice(0,12).join('\n')):'';showErr('خطأ: '+m+' @'+(src||'').split('/').pop()+':'+l+st);};
+  window.addEventListener('unhandledrejection',function(e){showErr('وعد فشل: '+(e.reason&&e.reason.message||e.reason));});
+})();
+var T0=performance.now();
+var canvas=document.getElementById('c');
+var engine=new BABYLON.Engine(canvas,true,{stencil:false,preserveDrawingBuffer:false},false);
+try{engine.disableUniformBuffers=true;}catch(e){}
+var IS_MOB=/Android|iPhone|iPad|iPod|Mobile/i.test(navigator.userAgent);
+engine.setHardwareScalingLevel(IS_MOB?1.3:1);
+var scene=new BABYLON.Scene(engine);
+scene.clearColor=new BABYLON.Color4(0.82,0.89,0.95,1);
+scene.fogMode=BABYLON.Scene.FOGMODE_EXP2; scene.fogDensity=0.006; scene.fogColor=new BABYLON.Color3(0.86,0.90,0.94);
+var cam=new BABYLON.FreeCamera('cam',new BABYLON.Vector3(0,5,-12),scene);
+cam.setTarget(new BABYLON.Vector3(0,1.6,0));
+cam.minZ=0.3; cam.maxZ=420;
+cam.fovMode=BABYLON.Camera.FOVMODE_HORIZONTAL_FIXED; cam.fov=0.90;
+
+function boot(p,t){
+  var bb=document.getElementById('bb'),bp=document.getElementById('bp'),bs=document.getElementById('bs');
+  if(p>=70) bb.style.animation='none';
+  bb.style.width=p+'%'; bp.textContent=Math.round(p)+'%'; if(t) bs.textContent=t;
+  if(p>=100){ setTimeout(function(){ var o=document.getElementById('boot'); if(o) o.style.display='none'; document.getElementById('hud').style.display='block'; document.getElementById('pads').style.display='flex'; window.READY=true; },250); }
+}
+boot(15,'بنجهّز الشارع...');
+
+/* إضاءة */
+var hemi=new BABYLON.HemisphericLight('h',new BABYLON.Vector3(0.1,1,-0.2),scene); hemi.intensity=1.05;
+hemi.diffuse=new BABYLON.Color3(0.87,0.91,0.98); hemi.groundColor=new BABYLON.Color3(0.58,0.57,0.53);
+var sun=new BABYLON.DirectionalLight('s',new BABYLON.Vector3(0.3,-0.86,-0.36),scene); sun.intensity=1.1;
+sun.position=new BABYLON.Vector3(-60,120,60);
+
+/* أسفلت بتكستشر واحد */
+function asphaltTex(){
+  var dt=new BABYLON.DynamicTexture('asp',{width:256,height:256},scene,false); var c=dt.getContext();
+  c.fillStyle='#3a3a3c'; c.fillRect(0,0,256,256);
+  for(var i=0;i<9000;i++){ var v=40+Math.floor(Math.random()*34); c.fillStyle='rgb('+v+','+v+','+(v+2)+')'; c.fillRect(Math.random()*256,Math.random()*256,2,2); }
+  dt.update(false); dt.uScale=10; dt.vScale=60; return dt;
+}
+var aspM=new BABYLON.StandardMaterial('aspM',scene);
+aspM.diffuseTexture=asphaltTex(); aspM.specularColor=new BABYLON.Color3(0.03,0.03,0.03);
+var road=BABYLON.MeshBuilder.CreateGround('road',{width:18,height:420},scene); road.material=aspM; road.isPickable=false;
+var walkM=new BABYLON.StandardMaterial('walkM',scene); walkM.diffuseColor=BABYLON.Color3.FromHexString('#b9b2a4'); walkM.specularColor=new BABYLON.Color3(0.02,0.02,0.02);
+var walkParts=[];
+for(var s=-1;s<=1;s+=2){
+  var w=BABYLON.MeshBuilder.CreateBox('wk',{width:4,height:0.22,depth:420},scene); w.position.set(s*11,0.11,0); walkParts.push(w);
+  var curb=BABYLON.MeshBuilder.CreateBox('cb',{width:0.4,height:0.3,depth:420},scene); curb.position.set(s*9,0.15,0); curb.material=walkM; walkParts.push(curb);
+}
+var walk=BABYLON.Mesh.MergeMeshes(walkParts,true,true); walk.material=walkM; walk.isPickable=false;
+/* خطوط الطريق */
+var lineM=new BABYLON.StandardMaterial('lineM',scene); lineM.diffuseColor=new BABYLON.Color3(0.92,0.92,0.88); lineM.emissiveColor=new BABYLON.Color3(0.18,0.18,0.16);
+var dashParts=[];
+for(var z=-200;z<200;z+=8){ var d=BABYLON.MeshBuilder.CreateGround('d',{width:0.3,height:3.4},scene); d.position.set(0,0.012,z); dashParts.push(d); }
+var dash=BABYLON.Mesh.MergeMeshes(dashParts,true,true); dash.material=lineM; dash.isPickable=false;
+boot(35,'بنبني العمارات...');
+
+/* صفين مباني: ١٠ في كل صف، كل صف مدموج في ميش واحد */
+var TINTS=['#efe6d2','#e8ddc6','#f2ece0','#dfd6c2','#eadfc9','#e4d8bf'];
+var rnd=(function(s){return function(){s=(s*1664525+1013904223)>>>0;return s/4294967296;};})(2027);
+function row(side){
+  var roots=[];
+  for(var i=0;i<10;i++){
+    var w=12, x=-90+i*20;
+    roots.push(TK.buildFacade(scene,{x:x,z:side*17,w:w,d:12,floors:5,rot:side>0?Math.PI:0,tint:TINTS[i%TINTS.length],rnd:rnd,floorH:3.2}));
+  }
+  var meshes=[];
+  roots.forEach(function(r){ r.getChildMeshes().forEach(function(m){ meshes.push(m); }); });
+  meshes.forEach(function(m){ m.setParent(null); });
+  var merged=BABYLON.Mesh.MergeMeshes(meshes,true,true,undefined,false,true);
+  if(merged){ merged.name='row'+side; merged.isPickable=false; merged.receiveShadows=true; }
+  roots.forEach(function(r){ r.dispose(); });
+  return merged;
+}
+row(1); row(-1);
+boot(70,'بنحط الإشارة والنور...');
+
+/* إشارة مرور واحدة + أعمدة نور مدموجة */
+(function lights(){
+  var parts=[], poleM=new BABYLON.StandardMaterial('poleM',scene); poleM.diffuseColor=BABYLON.Color3.FromHexString('#3b3f43');
+  var p=BABYLON.MeshBuilder.CreateCylinder('p',{diameter:0.28,height:6,tessellation:8},scene); p.position.set(10,3,40); parts.push(p);
+  var box=BABYLON.MeshBuilder.CreateBox('tb',{width:0.6,height:1.8,depth:0.4},scene); box.position.set(10,6.4,40); parts.push(box);
+  var m=BABYLON.Mesh.MergeMeshes(parts,true,true); m.material=poleM; m.isPickable=false;
+  var lampM=new BABYLON.StandardMaterial('lampM',scene); lampM.diffuseColor=new BABYLON.Color3(0.15,0.9,0.3); lampM.emissiveColor=new BABYLON.Color3(0.1,0.7,0.2);
+  var lamp=BABYLON.MeshBuilder.CreateSphere('lamp',{diameter:0.42,segments:6},scene); lamp.position.set(10,5.9,40.22); lamp.material=lampM; lamp.isPickable=false;
+  var lp=[];
+  for(var z=-180;z<=180;z+=45){ for(var s=-1;s<=1;s+=2){
+    var pl=BABYLON.MeshBuilder.CreateCylinder('pl',{diameter:0.22,height:8,tessellation:6},scene); pl.position.set(s*10,4,z); lp.push(pl);
+    var arm=BABYLON.MeshBuilder.CreateBox('ar',{width:2.2,height:0.16,depth:0.16},scene); arm.position.set(s*9,8,z); lp.push(arm);
+  }}
+  var lm=BABYLON.Mesh.MergeMeshes(lp,true,true); lm.material=poleM; lm.isPickable=false;
+})();
+
+/* التوك توك + سواقة بسيطة */
+var tuk=new BABYLON.TransformNode('tukRoot',scene);
+var tukReady=false, speed=0, heading=0, roll=0;
+function procTuk(){
+  var g=new BABYLON.StandardMaterial('tkG',scene); g.diffuseColor=BABYLON.Color3.FromHexString('#1f7a35'); g.specularColor=new BABYLON.Color3(0.08,0.08,0.08);
+  var y=new BABYLON.StandardMaterial('tkY',scene); y.diffuseColor=BABYLON.Color3.FromHexString('#f0c419'); y.specularColor=new BABYLON.Color3(0.08,0.08,0.08);
+  var dk=new BABYLON.StandardMaterial('tkD',scene); dk.diffuseColor=BABYLON.Color3.FromHexString('#22242a'); dk.specularColor=new BABYLON.Color3(0.05,0.05,0.05);
+  var parts=[];
+  function bx(m,w,h,d,x,y,z,rz){ var b=BABYLON.MeshBuilder.CreateBox('b',{width:w,height:h,depth:d},scene); b.position.set(x,y,z); if(rz)b.rotation.z=rz; parts.push(b); b.material=m; return b; }
+  bx(g,1.5,0.9,2.2,0,0.85,0);            // body
+  bx(g,1.42,0.5,1.0,0,1.45,-0.35);       // cab back
+  bx(y,1.5,0.14,1.7,0,1.98,0.12,0);      // canopy
+  bx(y,0.12,0.6,0.12,0.62,1.62,-0.75); bx(y,0.12,0.6,0.12,-0.62,1.62,-0.75); // canopy posts
+  bx(dk,1.4,0.55,0.08,0,1.45,0.28);      // windshield
+  bx(dk,0.16,0.16,0.5,0,1.72,0.62);      // handlebar
+  bx(y,0.5,0.34,0.1,0,0.78,1.16);        // front plate
+  var body=BABYLON.Mesh.MergeMeshes(parts,true,true,undefined,false,true);
+  body.parent=tuk; body.isPickable=false;
+  var wm=new BABYLON.MeshBuilder.CreateCylinder('wh',{diameter:0.66,height:0.26,tessellation:12},scene);
+  wm.rotation.z=Math.PI/2; wm.material=dk; wm.parent=tuk; wm.position.set(0,0.34,0.95); wm.isPickable=false;
+  var wl=BABYLON.MeshBuilder.CreateCylinder('wl',{diameter:0.7,height:0.26,tessellation:12},scene);
+  wl.rotation.z=Math.PI/2; wl.material=dk; wl.parent=tuk; wl.position.set(0.72,0.36,-0.72); wl.isPickable=false;
+  var wr=wl.clone('wr'); wr.parent=tuk; wr.position.x=-0.72; wr.isPickable=false;
+  tukReady=true;
+}
+procTuk();
+setTimeout(function(){
+  try{
+    BABYLON.SceneLoader.ImportMeshAsync('','','32-tuk.glb',scene).then(function(res){
+      var root=res.meshes[0]; root.parent=tuk;
+      var bb=root.getHierarchyBoundingVectors(true);
+      var h=bb.max.y-bb.min.y, k=h>0.01?(2.1/h):1;
+      root.scaling.set(k,k,k); root.position.y=-bb.min.y*k; root.rotation.y=Math.PI;
+      root.getChildMeshes().forEach(function(m){ m.isPickable=false; if(m.material) m.material.specularColor=new BABYLON.Color3(0.05,0.05,0.05); });
+      tuk.getChildMeshes().forEach(function(m){ if(m!==root && m.parent===tuk) m.setEnabled(false); });
+    }).catch(function(){});
+  }catch(e){}
+},1200);
+
+boot(100,'يلا بينا');
+boot(85,'بنحمّل التوك توك...');
+setTimeout(function(){
+BABYLON.SceneLoader.ImportMeshAsync('','','32-tuk.glb',scene).then(function(res){
+  var root=res.meshes[0];
+  root.parent=tuk; root.setEnabled(true);
+  var bb=root.getHierarchyBoundingVectors(true);
+  var h=bb.max.y-bb.min.y, k=h>0.01?(1.9/h):1;
+  root.scaling.set(k,k,k);
+  root.position.y=-bb.min.y*k;
+  root.getChildMeshes().forEach(function(m){ m.isPickable=false; if(m.material) m.material.specularColor=new BABYLON.Color3(0.05,0.05,0.05); });
+  tuk.getChildMeshes().forEach(function(m){ m.setEnabled(false); });
+  root.setEnabled(true);
+}).catch(function(){ /* البديل الشغال بيفضل زي ما هو */ });
+},4000);
+
+/* تحكم */
+var keys={};
+window.addEventListener('keydown',function(e){keys[e.key]=true;});
+window.addEventListener('keyup',function(e){keys[e.key]=false;});
+var touch={f:0,b:0,l:0,r:0};
+function bindPad(id,prop){
+  var el=document.getElementById(id);
+  var on=function(e){e.preventDefault();touch[prop]=1;el.classList.add('on');};
+  var off=function(e){e.preventDefault();touch[prop]=0;el.classList.remove('on');};
+  el.addEventListener('pointerdown',on); el.addEventListener('pointerup',off);
+  el.addEventListener('pointercancel',off); el.addEventListener('pointerleave',off);
+}
+bindPad('F','f'); bindPad('B','b'); bindPad('L','l'); bindPad('R','r');
+
+var last=performance.now();
+engine.runRenderLoop(function(){
+  var now=performance.now(), dt=Math.min(0.05,(now-last)/1000); last=now;
+  if(tukReady){
+    var gas=(keys['ArrowUp']||keys['w']||keys['W']||touch.f)?1:0;
+    var brk=(keys['ArrowDown']||keys['s']||keys['S']||touch.b)?1:0;
+    var left=(keys['ArrowLeft']||keys['a']||keys['A']||touch.l)?1:0;
+    var right=(keys['ArrowRight']||keys['d']||keys['D']||touch.r)?1:0;
+    var acc=6.5, maxS=17;
+    if(gas) speed+=acc*dt; else if(brk) speed-=acc*1.6*dt; else speed-=2.2*dt*(speed>0?1:-1)*0.6;
+    speed=Math.max(-4,Math.min(maxS,speed));
+    var steer=(left-right);
+    heading+=steer*dt*1.5*Math.min(1,Math.abs(speed)/6)*(speed>=0?1:-1);
+    tuk.position.x+=Math.sin(heading)*speed*dt;
+    tuk.position.z+=Math.cos(heading)*speed*dt;
+    tuk.rotation.y=heading;
+    roll+=((-steer*0.07*Math.min(1,Math.abs(speed)/9))-roll)*Math.min(1,dt*6);
+    tuk.rotation.z=roll;
+    var shake=Math.sin(now*0.028)*0.012*Math.min(1,Math.abs(speed)/8);
+    tuk.position.y=shake;
+    /* كاميرا خلفية */
+    var dist=7.2, hgt=3.4;
+    var cx=tuk.position.x-Math.sin(heading)*dist, cz=tuk.position.z-Math.cos(heading)*dist;
+    cam.position.x+=(cx-cam.position.x)*Math.min(1,dt*5);
+    cam.position.z+=(cz-cam.position.z)*Math.min(1,dt*5);
+    cam.position.y+=(hgt-cam.position.y)*Math.min(1,dt*5);
+    cam.setTarget(new BABYLON.Vector3(tuk.position.x,tuk.position.y+1.4,tuk.position.z));
+    document.getElementById('hud').textContent=Math.round(Math.abs(speed)*3.6)+' كم/س';
+  }
+  scene.render();
+});
+engine.resize();
+window.addEventListener('resize',function(){ engine.resize(); });
+window.__t0=T0;
+</script>
+
+</body>
+</html>
