@@ -2280,9 +2280,10 @@ function mergeModelParts(root) {
   // علامات المدينة على طريق البحر: جوامع ومأذنة على الممشى، ظاهرة من الطريق
   const PROM_Z = SEA_Z + 11;   // نص الممشى بين الطريق والبحر
   const list = [
-    ['6-d27-domed-stone-mosque.glb', 58, PROM_Z, 15, Math.PI],       // الجامع الكبير عند الكوبري
-    ['8-d29-stone-minaret-tower.glb', 74, PROM_Z, 22, 0],            // المأذنة جنبه
-    ['7-d28-low-poly-mosque.glb', -186, PROM_Z, 13, Math.PI]
+    // الجوامع ورا صف العمارات كعلامات أفق، مش على الممشى ومش سادة الشارع
+    ['6-d27-domed-stone-mosque.glb', 58, 30, 14, Math.PI],
+    ['8-d29-stone-minaret-tower.glb', 74, 34, 20, 0],
+    ['7-d28-low-poly-mosque.glb', -186, 30, 12, Math.PI]
     // اتشال الجامع اللي كان على x=-322: على مقياس 16 متر بقى حيطة مصمتة على الممشى وسقفه البارز
     // كان بيبان كألواح طايرة. الممشى عند الكوبري بيفضل مفتوح للبحر.
   ];
@@ -2360,4 +2361,4 @@ if (window.visualViewport) window.visualViewport.addEventListener('resize', func
 
 </script>
 </body>
-                    </html>
+                                   </html>
