@@ -946,7 +946,7 @@ window.__paintTex = function () {
     });
     // بلاط الممشى: مربعات بمفاصل ووسخ
     const pave = mk('tPave', function (c, S) {
-      // بلاط إنترلوك أحمر ورمادي بترتيب متبادل زي ممشى الكورنيش
+      // بلاط إنترلوك أحمر ورمادي بترتيب متبادل على الممشى
       c.fillStyle = '#6e5a52'; c.fillRect(0, 0, S, S);
       const n = 4, cell = S / n;
       const reds = ['#a4443a', '#94413a', '#b04f40'], greys = ['#9a9691', '#8d8a85', '#a5a19a'];
@@ -1471,7 +1471,7 @@ function lodBuilding(x, z, w, d, h, rotY, ti) {
       G.box(M.iron, 0.05, 0.95, 0.05, bx - bw / 2, by + 0.48, d / 2 + 0.5);
       G.box(M.iron, 0.05, 0.95, 0.05, bx + bw / 2, by + 0.48, d / 2 + 0.5);
     }
-    // شرايط الأدوار + كورنيش علوي
+    // شرايط الأدوار + إفريز علوي
     for (let f = 2; f < floors; f++) {
       G.box(M.trim, w + 0.22, 0.12, 0.16, 0, fh * f, d / 2 + 0.06);
     }
@@ -1510,7 +1510,7 @@ function detailRow(zSide, xFrom, xTo) {
 }
 detailRow(1, -DETAIL_X, DETAIL_X);
 
-/* ===== الكورنيش: بحر على جهة، مدينة على الجهة التانية ===== */
+/* ===== طريق البحر: بحر على جهة، مدينة على الجهة التانية ===== */
 /* الكوبري: الشارع بيطلع فوق خور مية عند x=140 ويرجع ينزل */
 const BR_X = 140, BR_HALF = 28, BR_TOP = 2.6;
 // كباري كمان: طريق فوق شارع عرضي (من غير خور) — عشان يبقى فيه أكتر من معبر
@@ -1528,16 +1528,16 @@ function roadHeight(x) {
 }
 window.ROAD_H = roadHeight;
 
-(function corniche() {
+(function seaRoad() {
   const G = window.GEO;
   const GAP0 = 128, GAP1 = 152;            // فتحة الخور في الممشى
 
   // سطح المية عند منسوب الأسفلت بالظبط، فبيغطي أي طريق داخل ناحية البحر
   G.box(M.water, 2400, 2.6, 900, 0, -2.3, SEA_Z - 450);
-  // حيطة الكورنيش (نصين، والخور بينهم)
+  // حيطة البحر (نصين، والخور بينهم)
   G.box(M.stone, GAP0 + 1200, 2.6, 1.2, (-1200 + GAP0) / 2, 0.1, SEA_Z + 0.6);
   G.box(M.stone, 1200 - GAP1, 2.6, 1.2, (GAP1 + 1200) / 2, 0.1, SEA_Z + 0.6);
-  // ممشى الكورنيش (نصين)
+  // ممشى البحر (نصين)
   // بلاط الممشى: UV متكرر على قد المساحة، فالبلكة تفضل بلكة مهما طال الممشى
   G.boxUV(M.pave, GAP0 + 1200, 0.12, 17, (-1200 + GAP0) / 2, 0.06, SEA_Z + 9.5, (GAP0 + 1200) / 3.2, 17 / 3.2);
   G.boxUV(M.pave, 1200 - GAP1, 0.12, 17, (GAP1 + 1200) / 2, 0.06, SEA_Z + 9.5, (1200 - GAP1) / 3.2, 17 / 3.2);
@@ -2006,7 +2006,7 @@ function mergeModelParts(root) {
   const st = { speed: 0, heading: START.heading, roll: 0 };
 
   /* كاميرا: يوسع ويطلع، وسحب بالإصبع بيلفّها حوالين العربية (يقدر يشوف وشها) */
-  const cam = { yaw: 0, pitch: 0, dist: 12.0, hgt: 6.2 };
+  const cam = { yaw: 0, pitch: 0, dist: 7.6, hgt: 3.9 };
   let drag = null;
   const cv = document.getElementById('c');
   if (cv) {
@@ -2118,7 +2118,7 @@ function mergeModelParts(root) {
     drawMap();
   }
 
-  camera.position.set(START.x - Math.sin(START.heading) * 12.0, 6.2, START.z - Math.cos(START.heading) * 12.0);
+  camera.position.set(START.x - Math.sin(START.heading) * 7.6, 3.9, START.z - Math.cos(START.heading) * 7.6);
   camera.setTarget(new BABYLON.Vector3(START.x + Math.sin(START.heading) * 5.0, 3.2, START.z + Math.cos(START.heading) * 5.0));
 
   /* ===== كاسيت: بيحمّل الأغنية أول ما يتداس عليه بس ===== */
@@ -2277,7 +2277,7 @@ function mergeModelParts(root) {
 
 /* ===== جوامع (موديلات CC0 من Mint) ===== */
 (function mosques() {
-  // علامات المدينة على الكورنيش: جوامع ومأذنة على الممشى، ظاهرة من الطريق
+  // علامات المدينة على طريق البحر: جوامع ومأذنة على الممشى، ظاهرة من الطريق
   const PROM_Z = SEA_Z + 11;   // نص الممشى بين الطريق والبحر
   const list = [
     ['6-d27-domed-stone-mosque.glb', 58, PROM_Z, 15, Math.PI],       // الجامع الكبير عند الكوبري
@@ -2360,4 +2360,4 @@ if (window.visualViewport) window.visualViewport.addEventListener('resize', func
 
 </script>
 </body>
- </html>
+                    </html>
