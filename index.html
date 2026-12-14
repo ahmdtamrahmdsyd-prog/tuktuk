@@ -12,11 +12,23 @@
 <meta property="og:url" content="https://ahmdtamrahmdsyd-prog.github.io/tuktuk/">
 <meta name="twitter:card" content="summary_large_image">
 
-<style>html,body{margin:0;overflow:hidden;background:#1a1410;height:100%;-webkit-user-select:none;user-select:none;touch-action:none}
-canvas{width:100vw;height:100vh;display:block;touch-action:none}@keyframes bootCrawl{from{width:5%}to{width:88%}}
+<style>html,body{margin:0;padding:0;overflow:hidden;background:#1a1410;width:100%;height:100%;max-width:100%;-webkit-user-select:none;user-select:none;touch-action:none}
+canvas{width:100vw;height:100vh;display:block;touch-action:none}
+#c{position:fixed;left:0;top:0;width:100%!important;height:100%!important;max-width:100%;max-height:100%}@keyframes bootCrawl{from{width:5%}to{width:88%}}
 #hud{position:fixed;top:10px;right:10px;z-index:50;color:#f0d24a;font-weight:900;font-size:15px;font-family:Cairo,system-ui,sans-serif;background:rgba(20,17,14,.55);border:2px solid #f0d24a;border-radius:12px;padding:6px 12px;display:none}
 #pads{position:fixed;inset:auto 0 0 0;z-index:60;display:none;justify-content:space-between;padding:14px 16px 22px;font-family:Cairo,system-ui,sans-serif;direction:ltr}
 #map{position:fixed;top:10px;left:10px;z-index:50;display:none;background:rgba(20,17,14,.55);border:2px solid #f0d24a;border-radius:10px;width:132px;height:132px}
+#cass{position:fixed;top:152px;left:10px;z-index:60;display:none;align-items:center;gap:8px;font-family:Cairo,system-ui,sans-serif;font-weight:900;font-size:14px;color:#f0d24a;background:rgba(20,17,14,.62);border:2px solid #f0d24a;border-radius:12px;padding:8px 12px;touch-action:none;cursor:pointer}
+#cass .ic{font-size:18px;line-height:1}
+#cass.on{background:rgba(240,210,74,.9);color:#241d0c;border-color:#fff8e0}
+#cass.err{border-color:#c0392b;color:#ff9b8f}
+#cass .eq{display:none;gap:2px;align-items:flex-end;height:14px}
+#cass.on .eq{display:flex}
+#cass .eq i{width:3px;background:currentColor;animation:eqb .9s ease-in-out infinite}
+#cass .eq i:nth-child(2){animation-delay:.15s}
+#cass .eq i:nth-child(3){animation-delay:.3s}
+#cass .eq i:nth-child(4){animation-delay:.45s}
+@keyframes eqb{0%,100%{height:4px}50%{height:14px}}
 #pads .g{display:flex;gap:10px}
 #pads b{width:74px;height:74px;border-radius:50%;background:rgba(240,210,74,.85);color:#241d0c;font-size:26px;display:flex;align-items:center;justify-content:center;border:3px solid #fff8e0;box-shadow:0 4px 12px rgba(0,0,0,.4);touch-action:none}
 #pads b.on{background:#fff}
@@ -248,19 +260,21 @@ window.TK = window.TK || {};
       M[name] = mm;
     }
     m('trim', '#efe8d8');
-    m('glass', '#0e161b');
-    M.glass.specularColor = new BABYLON.Color3(0.5, 0.55, 0.6);
+    m('glass', '#46617a', 0.16);   // زجاج أزرق فاتح شوية بدل الأسود — مش بيبقى لوح أسود على الضوء الجانبي
+    M.glass.specularColor = new BABYLON.Color3(0.42, 0.46, 0.52);
     m('shutter', '#3d5a3f');
     m('shutterB', '#5a4632');
-    m('iron', '#242422');
-    m('shopDark', '#4a3524');
-    m('shopGlow', '#ffd9a0', 0.30);
+    m('iron', '#3d3d39');
+    m('shopDark', '#6b4f33');
+    m('shopGlow', '#ffe6b8', 0.75);
     m('curbY', '#d9b02c');
     m('curbB', '#26261f');
     m('tank', '#a8adb2');
     m('pole', '#2f2f2d');
     m('lamp', '#ffe9c4', 0.30);
     M.awn = ['#b23b3b', '#2f6b4f', '#3b5f8a'].map(function (hex, i) { m('awn' + i, hex); return M['awn' + i]; });
+    m('shopLit', '#ffe0a8', 0.55);      // جوه الدكان: نور دافي مش أسود
+    m('shopGoods', '#c9a063', 0.15);    // بضاعة على الرف
     const out = { plaster: plaster, M: M };
     CACHE.set(scene, out);
     return out;
@@ -352,7 +366,8 @@ window.TK = window.TK || {};
         const segLen = (Math.PI * r) / segs + 0.06;
         G.box(M.trim, segLen, 0.3, 0.95, lx + Math.cos(ang) * r, FH - 1.05 + Math.sin(ang) * r, zFront - 0.5, ang + Math.PI / 2);
       }
-      G.box(M.shopDark, openW + 0.2, FH - 0.9, 0.1, lx, (FH - 0.9) / 2, zFront - 2.4);
+      G.box(M.shopLit, openW + 0.2, FH - 0.9, 0.1, lx, (FH - 0.9) / 2, zFront - 2.4);
+      G.box(M.shopGoods, openW - 0.5, 0.7, 0.35, lx, 0.9, zFront - 2.1);
       G.box(M.shopGlow, openW - 0.4, 0.14, 0.12, lx, FH - 1.0, zFront - 2.3);
       G.box(M.shopGlow, openW - 0.5, 0.1, 0.1, lx, 0.55, zFront - 2.3);
       const awn = M.awn[Math.floor(rnd() * 3)];
@@ -738,7 +753,7 @@ window.TK = window.TK || {};
     if(bar){ if(p>=70){ bar.style.animation='none'; } bar.style.width=p+'%'; }
     if(pct) pct.textContent=Math.round(p)+'%';
     if(t&&txt) txt.textContent=t;
-    if(p>=100){ setTimeout(function(){ var o=document.getElementById('bootOverlay'); if(o) o.style.display='none'; var h=document.getElementById('hud'), pd=document.getElementById('pads'), mp=document.getElementById('map'); if(h) h.style.display='block'; if(pd) pd.style.display='flex'; if(mp) mp.style.display='block'; },400); }
+    if(p>=100){ setTimeout(function(){ var o=document.getElementById('bootOverlay'); if(o) o.style.display='none'; var h=document.getElementById('hud'), pd=document.getElementById('pads'), mp=document.getElementById('map'), cs=document.getElementById('cass'); if(h) h.style.display='block'; if(pd) pd.style.display='flex'; if(mp) mp.style.display='block'; if(cs) cs.style.display='flex'; },400); }
   };
   window.onerror=function(m,src,l,c){ showErr('خطأ: '+m+' @'+(src||'').split('/').pop()+':'+l); };
   window.addEventListener('unhandledrejection',function(e){ showErr('وعد فشل: '+(e.reason&&e.reason.message?e.reason.message:e.reason)); });
@@ -759,6 +774,7 @@ window.TK = window.TK || {};
 <canvas id="c"></canvas>
 <div id="hud">٠ كم/س</div>
 <canvas id="map" width="132" height="132"></canvas>
+<div id="cass"><span class="ic">📼</span><span id="cassTxt">شعبيات</span><span class="eq"><i></i><i></i><i></i><i></i></span></div>
 <div id="pads"><div class="g"><b id="L">◀</b><b id="R">▶</b></div><div class="g"><b id="B">⏹</b><b id="F">▲</b></div></div>
 <script>
 BABYLON.DracoCompression.Configuration.decoder = { wasmUrl: "1-draco_wasm_wrapper.js", wasmBinaryUrl: "2-draco_decoder.wasm", fallbackUrl: "3-draco_decoder.js" };
@@ -846,6 +862,7 @@ mat('curbB', '#26261f'); mat('lamp', '#ffe9c4', 0.35); mat('pole', '#2f2f2d');
 mat('carA', '#8a2b2b'); mat('carB', '#2b4a6b'); mat('carC', '#c9c4b4');
 mat('wire', '#1a1a1a'); mat('billboard', '#c0392b', 0.35);
 mat('awn1', '#b23b3b'); mat('awn2', '#2f6b4f'); mat('awn3', '#3b5f8a');
+mat('shopLit', '#ffe0a8', 0.55);
 M.awnCols = [M.awn1, M.awn2, M.awn3];
 
 /* ===== مُجمِّع الهندسة: المدينة كلها بتتبني كعدد صغير من المِشّات =====
@@ -1160,7 +1177,8 @@ function lodBuilding(x, z, w, d, h, rotY, ti) {
   G.boxLod(lodMats[ti], w, h, d, 0, h / 2, 0, { t: 0.02, z: [u, v], x: [Math.max(1, d / 3.4), v] });
   // إفريز + دكان في الدور الأرضي + مظلة
   G.box(M.trim, w + 0.5, 0.34, d + 0.5, 0, h - 0.17, 0);
-  G.box(M.iron, w - 0.6, 2.5, 0.18, 0, 1.35, d / 2 + 0.1);
+  G.box(M.shopLit, w - 0.6, 2.5, 0.18, 0, 1.35, d / 2 + 0.1);
+  G.box(M.iron, w - 0.6, 0.18, 0.24, 0, 2.62, d / 2 + 0.1);
   G.box(M.awnCols[ti % M.awnCols.length], w - 0.8, 0.09, 1.1, 0, 2.85, d / 2 + 0.62);
   G.pop();
 }
@@ -1457,39 +1475,6 @@ function mergeModelParts(root) {
   tuk.position.set(START.x, 0, START.z);
   tuk.rotation.y = START.heading;
 
-  /* العربية الاحتياطية — بتظهر فورًا، والموديل الحقيقي بيستبدلها لما يوصل */
-  (function fallbackTuk() {
-    const gm = new BABYLON.StandardMaterial('tkG', scene);
-    gm.diffuseColor = BABYLON.Color3.FromHexString('#1f7a35');
-    gm.specularColor = new BABYLON.Color3(0.08, 0.08, 0.08);
-    const ym = new BABYLON.StandardMaterial('tkY', scene);
-    ym.diffuseColor = BABYLON.Color3.FromHexString('#f0c419');
-    ym.specularColor = new BABYLON.Color3(0.08, 0.08, 0.08);
-    const dm = new BABYLON.StandardMaterial('tkD', scene);
-    dm.diffuseColor = BABYLON.Color3.FromHexString('#22242a');
-    dm.specularColor = new BABYLON.Color3(0.05, 0.05, 0.05);
-    const parts = [];
-    function bx(m, w, h, d, x, y, z) {
-      const b = BABYLON.MeshBuilder.CreateBox('tukb', { width: w, height: h, depth: d }, scene);
-      b.position.set(x, y, z); b.material = m; parts.push(b); return b;
-    }
-    bx(gm, 1.5, 0.9, 2.2, 0, 0.85, 0);
-    bx(gm, 1.42, 0.5, 1.0, 0, 1.45, -0.35);
-    bx(ym, 1.5, 0.14, 1.7, 0, 1.98, 0.12);
-    bx(ym, 0.12, 0.6, 0.12, 0.62, 1.62, -0.75);
-    bx(ym, 0.12, 0.6, 0.12, -0.62, 1.62, -0.75);
-    bx(dm, 1.4, 0.55, 0.08, 0, 1.45, 0.28);
-    bx(dm, 0.16, 0.16, 0.5, 0, 1.72, 0.62);
-    bx(ym, 0.5, 0.34, 0.1, 0, 0.78, 1.16);
-    const body = BABYLON.Mesh.MergeMeshes(parts, true, true, undefined, false, true);
-    if (body) { body.parent = tuk; body.isPickable = false; body.name = 'tukFallback'; }
-    const wm = BABYLON.MeshBuilder.CreateCylinder('tukwh', { diameter: 0.66, height: 0.26, tessellation: 12 }, scene);
-    wm.rotation.z = Math.PI / 2; wm.material = dm; wm.parent = tuk; wm.position.set(0, 0.34, 0.95); wm.isPickable = false;
-    const wl = BABYLON.MeshBuilder.CreateCylinder('tukwl', { diameter: 0.7, height: 0.26, tessellation: 12 }, scene);
-    wl.rotation.z = Math.PI / 2; wl.material = dm; wl.parent = tuk; wl.position.set(0.72, 0.36, -0.72); wl.isPickable = false;
-    const wr = wl.clone('tukwr'); wr.parent = tuk; wr.position.x = -0.72; wr.isPickable = false;
-  })();
-
   /* ظل بسيط تحت العربية (خريطة ظل المدينة متجمّدة) */
   (function blob() {
     const t = new BABYLON.DynamicTexture('tukSh', { width: 128, height: 128 }, scene, false);
@@ -1516,7 +1501,6 @@ function mergeModelParts(root) {
   // 10-d31-rickshaw.glb هو الموديل اللي محمد اختاره (بودي أخضر + شريط أصفر + كابينة سودة + كراسي بني).
   // 11-d32-tuk.glb و 32-tuk.glb عربيات تانية خالص.
   const TUK_FILE = '10-d31-rickshaw.glb';
-  const NOMODEL = /[?&]nomodel=1/.test(location.search);   // للاختبار: نشوف العربية الاحتياطية
   let modelLoaded = false;
   function loadModel() {
     if (modelLoaded) return;
@@ -1538,9 +1522,6 @@ function mergeModelParts(root) {
         m.isPickable = false; m.receiveShadows = true;
         if (m.material) m.material.specularColor = new BABYLON.Color3(0.05, 0.05, 0.05);
       });
-      tuk.getChildMeshes().forEach(function (m) {
-        if (m.name && (m.name.indexOf('tukb') === 0 || m.name === 'tukFallback' || m.name.indexOf('tukw') === 0)) m.setEnabled(false);
-      });
       const parts = [];
       root.getChildMeshes().forEach(function (m) {
         parts.push({ name: m.name, verts: m.getTotalVertices ? m.getTotalVertices() : 0, enabled: m.isEnabled() });
@@ -1551,12 +1532,17 @@ function mergeModelParts(root) {
         placeholder.push({ name: m.name, enabled: m.isEnabled() });
       });
       window.TUK_MODEL = true;
+      if (window.__tukReady) window.__tukReady(true);
       window.TUK_INFO = { file: TUK_FILE, root: root.name, parts: parts, placeholder: placeholder };
       if (window.console) console.log('TUKTUK ' + TUK_FILE + ' parts=' + parts.map(function (p) { return p.name + '(' + p.verts + ')'; }).join(','));
-      if (window.console) console.log('TUKTUK placeholder still enabled=' + (placeholder.filter(function (p) { return p.enabled; }).map(function (p) { return p.name; }).join(',') || 'none'));
-    }, function () {});
+    }, function () {
+      // تحذير بس: بعض الموارد الفرعية بتفشل والموديل بيكمل عادي.
+      // الأمان (٨ ثواني) هو اللي بيفتح اللعبة لو الموديل مجاش خالص.
+      if (window.console) console.log('TUKTUK model warn');
+    });
   }
-  setTimeout(loadModel, NOMODEL ? 600000 : 900);
+  // الموديل بيتحمّل من أول لحظة، واللعب مش بيبدأ غير لما يكون موجود
+  loadModel();
 
   /* تحكم: كيبورد + لمس */
   const keys = {};
@@ -1692,6 +1678,56 @@ function mergeModelParts(root) {
 
   camera.position.set(START.x - Math.sin(START.heading) * 9.5, 5.0, START.z - Math.cos(START.heading) * 9.5);
   camera.setTarget(new BABYLON.Vector3(START.x, 1.8, START.z));
+
+  /* ===== كاسيت: بيحمّل الأغنية أول ما يتداس عليه بس ===== */
+  const cass = document.getElementById('cass');
+  const cassTxt = document.getElementById('cassTxt');
+  let audio = null, musicOn = false;
+  function setCass(state, txt) {
+    if (!cass) return;
+    cass.classList.toggle('on', state === 'on');
+    cass.classList.toggle('err', state === 'err');
+    if (cassTxt) cassTxt.textContent = txt || 'شعبيات';
+  }
+  function ensureAudio() {
+    if (audio) return audio;
+    audio = new Audio();
+    audio.preload = 'none';
+    audio.loop = true;
+    audio.src = 'assets/audio/1-song.mp3';
+    audio.addEventListener('ended', function () { setCass('', 'شعبيات'); musicOn = false; });
+    audio.addEventListener('error', function () { musicOn = false; setCass('err', 'الأغنية مش متاحة'); });
+    return audio;
+  }
+  if (cass) {
+    cass.addEventListener('click', function (e) {
+      e.preventDefault();
+      const a = ensureAudio();
+      if (musicOn) {
+        a.pause(); musicOn = false; setCass('', 'شعبيات');
+        try { localStorage.setItem('tuk_music', '0'); } catch (err) {}
+        return;
+      }
+      setCass('', 'بنحمّل...');
+      a.play().then(function () {
+        musicOn = true;
+        setCass('on', 'شغالة');
+        try { localStorage.setItem('tuk_music', '1'); } catch (err) {}
+      }).catch(function () {
+        musicOn = false;
+        setCass('err', 'اضغط تاني للتشغيل');
+      });
+    });
+    // لو كان سايبها شغالة آخر مرة، نقوله إنها مستنية دوسة (المتصفح بيمنع التشغيل لوحده)
+    try {
+      if (localStorage.getItem('tuk_music') === '1') setCass('', 'شعبيات · دوس');
+    } catch (err) {}
+  }
+  window.TUK_MUSIC = {
+    isOn: function () { return musicOn; },
+    el: function () { return audio; },
+    toggle: function () { if (cass) cass.click(); }
+  };
 
   window.TUK = { node: tuk, state: st, touch: touch, step: step, start: START, cam: cam, map: drawMap };
 })();
@@ -1829,7 +1865,16 @@ function mergeModelParts(root) {
     }, idx>=3 ? 7000 : 300);
   });
 })();
-setTimeout(function () { window.READY = true; window.TK_READY_MS = Math.round(performance.now()); if (window.__boot) window.__boot(100,'خلصنا'); }, 600);
+/* أول إطار مالوش لازمة قبل ما العربية تكون موجودة */
+window.__tukReady = function (ok) {
+  if (window.READY) return;
+  window.READY = true;
+  window.TK_READY_MS = Math.round(performance.now());
+  if (window.console) console.log('TUKTUK ready model=' + ok);
+  if (window.__boot) window.__boot(100, 'خلصنا');
+};
+// أمان: لو الموديل اتأخر أوقع من ٨ ثواني، نفتح برضه
+setTimeout(function () { window.__tukReady(false); }, 8000);
 
 /* ===== حلقة الرسم ===== */
 window.SCENE = scene;
@@ -1854,6 +1899,9 @@ engine.runRenderLoop(function () {
   scene.render();
 });
 window.addEventListener('resize', function () { engine.resize(); });
+window.addEventListener('orientationchange', function () { engine.resize(); setTimeout(function () { engine.resize(); }, 250); });
+if (window.visualViewport) window.visualViewport.addEventListener('resize', function () { engine.resize(); });
+[0, 120, 400, 1200, 2500].forEach(function (ms) { setTimeout(function () { engine.resize(); }, ms); });
 
 </script>
 </body>
