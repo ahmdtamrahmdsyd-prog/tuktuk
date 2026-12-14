@@ -1970,12 +1970,17 @@ function mergeModelParts(root) {
   /* الموديل الحقيقي (11-d32-tuk.glb) بعد أول رسم — مش بيعطّل حاجة */
   // 10-d31-rickshaw.glb هو الموديل اللي محمد اختاره (بودي أخضر + شريط أصفر + كابينة سودة + كراسي بني).
   // 11-d32-tuk.glb و 32-tuk.glb عربيات تانية خالص.
-  const TUK_FILE = '10-d31-rickshaw.glb';
+  // موديل CC0 من Mint على الـCDN بتاعهم (CORS مفتوح، immutable)، ولو وقع نرجع للملف المحلي
+  const TUK_FILE = 'https://cdn.mint.gg/owned-artifacts/ac31c37e78c0bcc5af1b7a5f1066529ac9cc0fe09e390e2da34b03773446df6f';
+  const TUK_FALLBACK = '10-d31-rickshaw.glb';
+  let tukTriedFallback = false;
   let modelLoaded = false;
   function loadModel() {
     if (modelLoaded) return;
     modelLoaded = true;
-    BABYLON.SceneLoader.ImportMesh('', TUK_FILE, '', scene, function (meshes) {
+    const useFile = tukTriedFallback ? TUK_FALLBACK : TUK_FILE;
+    const isUrl = /^https?:/i.test(useFile);
+    const okCb = function (meshes) {
       if (!meshes || !meshes.length) return;
       const root = meshes[0];
       const bb = root.getHierarchyBoundingVectors(true);
@@ -2034,13 +2039,23 @@ function mergeModelParts(root) {
       });
       window.TUK_MODEL = true;
       if (window.__tukReady) window.__tukReady(true);
-      window.TUK_INFO = { file: TUK_FILE, root: root.name, parts: parts, placeholder: placeholder };
-      if (window.console) console.log('TUKTUK ' + TUK_FILE + ' parts=' + parts.map(function (p) { return p.name + '(' + p.verts + ')'; }).join(','));
-    }, function () {
-      // تحذير بس: بعض الموارد الفرعية بتفشل والموديل بيكمل عادي.
-      // الأمان (٨ ثواني) هو اللي بيفتح اللعبة لو الموديل مجاش خالص.
+      window.TUK_INFO = { file: useFile, root: root.name, parts: parts, placeholder: placeholder };
+      if (window.console) console.log('TUKTUK ' + useFile + ' parts=' + parts.map(function (p) { return p.name + '(' + p.verts + ')'; }).join(','));
+    };
+    const errCb = function () {
+      // لو الـCDN وقع، نرجع للموديل المحلي في الريبو
+      if (!tukTriedFallback) {
+        tukTriedFallback = true;
+        modelLoaded = false;
+        if (window.console) console.log('TUKTUK cdn failed, falling back');
+        loadModel();
+        return;
+      }
       if (window.console) console.log('TUKTUK model warn');
-    });
+    };
+    // لازم نحدد امتداد البلجن، اللينك بتاع الـCDN من غير .glb
+    if (isUrl) BABYLON.SceneLoader.ImportMesh('', '', useFile, scene, okCb, null, errCb, '.glb');
+    else BABYLON.SceneLoader.ImportMesh('', useFile, '', scene, okCb, null, errCb);
   }
   // الموديل بيتحمّل من أول لحظة، واللعب مش بيبدأ غير لما يكون موجود
   loadModel();
