@@ -1475,11 +1475,15 @@ function mergeModelParts(root) {
   })();
 
   /* الموديل الحقيقي (11-d32-tuk.glb) بعد أول رسم — مش بيعطّل حاجة */
+  // 32-tuk.glb هو الموديل اللي محمد اختاره (٦ أجزاء: بدن + مقود + ٣ عجل + زجاج).
+  // 11-d32-tuk.glb نسخة مصغّرة منه فيها ٤ أجزاء بس (ناقصة العجلتين الخلفيتين والكروم).
+  const TUK_FILE = '32-tuk.glb';
+  const NOMODEL = /[?&]nomodel=1/.test(location.search);   // للاختبار: نشوف العربية الاحتياطية
   let modelLoaded = false;
   function loadModel() {
     if (modelLoaded) return;
     modelLoaded = true;
-    BABYLON.SceneLoader.ImportMesh('', '11-d32-tuk.glb', '', scene, function (meshes) {
+    BABYLON.SceneLoader.ImportMesh('', TUK_FILE, '', scene, function (meshes) {
       if (!meshes || !meshes.length) return;
       const root = meshes[0];
       const bb = root.getHierarchyBoundingVectors(true);
@@ -1495,11 +1499,22 @@ function mergeModelParts(root) {
       tuk.getChildMeshes().forEach(function (m) {
         if (m.name && (m.name.indexOf('tukb') === 0 || m.name === 'tukFallback' || m.name.indexOf('tukw') === 0)) m.setEnabled(false);
       });
+      const parts = [];
+      root.getChildMeshes().forEach(function (m) {
+        parts.push({ name: m.name, verts: m.getTotalVertices ? m.getTotalVertices() : 0, enabled: m.isEnabled() });
+      });
+      const placeholder = [];
+      tuk.getChildMeshes().forEach(function (m) {
+        if (m === root) return;
+        placeholder.push({ name: m.name, enabled: m.isEnabled() });
+      });
       window.TUK_MODEL = true;
-      if (window.console) console.log('TUKTUK model loaded');
+      window.TUK_INFO = { file: TUK_FILE, root: root.name, parts: parts, placeholder: placeholder };
+      if (window.console) console.log('TUKTUK ' + TUK_FILE + ' parts=' + parts.map(function (p) { return p.name + '(' + p.verts + ')'; }).join(','));
+      if (window.console) console.log('TUKTUK placeholder still enabled=' + (placeholder.filter(function (p) { return p.enabled; }).map(function (p) { return p.name; }).join(',') || 'none'));
     }, function () {});
   }
-  setTimeout(loadModel, 900);
+  setTimeout(loadModel, NOMODEL ? 600000 : 900);
 
   /* تحكم: كيبورد + لمس */
   const keys = {};
@@ -1722,4 +1737,4 @@ window.addEventListener('resize', function () { engine.resize(); });
 
 </script>
 </body>
-</html>
+                                   </html>
