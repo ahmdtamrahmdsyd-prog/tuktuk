@@ -790,9 +790,9 @@ scene.fogColor = new BABYLON.Color3(0.89, 0.93, 0.96);
 const camera = new BABYLON.FreeCamera('cam', new BABYLON.Vector3(-45, 2.5, 0), scene);
 camera.setTarget(new BABYLON.Vector3(70, 2.6, 0));
 camera.minZ = 0.25; camera.maxZ = 2000;
-camera.fovMode = BABYLON.Camera.FOVMODE_HORIZONTAL_FIXED;
-camera.fov = 0.90;
-function fixFov(){ if(!engine) return; var a=engine.getAspectRatio(camera); camera.fov = (a<1) ? 0.86 : 0.90; }
+camera.fovMode = BABYLON.Camera.FOVMODE_VERTICAL_FIXED;   // الرؤية الرأسية ثابتة، فالعربية تفضل كاملة في الكادر على أي مقاس شاشة
+camera.fov = 0.95;
+function fixFov(){ if(!engine) return; var a=engine.getAspectRatio(camera); camera.fov = (a<1) ? 1.05 : 0.95; }
 window.addEventListener('resize',function(){ engine.resize(); fixFov(); });
 setTimeout(fixFov,50);
 
@@ -1229,6 +1229,24 @@ detailRow(1, -DETAIL_X, DETAIL_X);
   // ممشى الكورنيش
   G.box(M.pave, 2400, 0.12, 17, 0, 0.06, SEA_Z + 9.5);
   // سور حديد على حرف المية
+  // فواصل بلاط على الممشى + كرنيشة على حد الشارع
+  for (let x = -1200; x < 1200; x += 4) G.box(M.stone, 0.08, 0.02, 16.6, x, 0.13, SEA_Z + 9.5);
+  G.box(M.trim, 2400, 0.22, 0.5, 0, 0.11, SEA_Z + 17.9);
+  // حدايل (بومبيهات) على طول الممشى
+  for (let x = -1200; x < 1200; x += 9) G.box(M.iron, 0.22, 0.85, 0.22, x, 0.55, SEA_Z + 17.4);
+  // كراسي كل ٤٠م
+  for (let x = -600; x < 600; x += 40) {
+    G.box(M.wood, 1.9, 0.12, 0.55, x, 0.55, SEA_Z + 13.4);
+    G.box(M.wood, 1.9, 0.5, 0.1, x, 0.85, SEA_Z + 13.1);
+    G.box(M.iron, 0.12, 0.45, 0.12, x - 0.75, 0.32, SEA_Z + 13.4);
+    G.box(M.iron, 0.12, 0.45, 0.12, x + 0.75, 0.32, SEA_Z + 13.4);
+  }
+  // نخيل كل ٣٠م + أعمدة نور كل ٤٥م
+  for (let x = -600; x < 600; x += 30) palm(x + 7, SEA_Z + 7.5);
+  for (let x = -600; x < 600; x += 45) {
+    G.cyl(M.pole, 0.16, 5.2, 8, x, 2.6, SEA_Z + 15.0);
+    G.box(M.lamp, 0.5, 0.16, 0.5, x, 5.25, SEA_Z + 15.0);
+  }
   for (let x = -1200; x < 1200; x += 3) G.box(M.iron, 0.06, 1.0, 0.06, x, 1.9, SEA_Z + 1.0);
   G.box(M.iron, 2400, 0.07, 0.07, 0, 2.42, SEA_Z + 1.0);
   G.box(M.iron, 2400, 0.05, 0.05, 0, 1.92, SEA_Z + 1.0);
@@ -1590,7 +1608,7 @@ function mergeModelParts(root) {
   const st = { speed: 0, heading: START.heading, roll: 0 };
 
   /* كاميرا: يوسع ويطلع، وسحب بالإصبع بيلفّها حوالين العربية (يقدر يشوف وشها) */
-  const cam = { yaw: 0, pitch: 0, dist: 13.5, hgt: 6.8 };
+  const cam = { yaw: 0, pitch: 0, dist: 12.0, hgt: 6.2 };
   let drag = null;
   const cv = document.getElementById('c');
   if (cv) {
@@ -1697,12 +1715,12 @@ function mergeModelParts(root) {
     camera.position.z += (cz - camera.position.z) * k;
     camera.position.y += (hgt - camera.position.y) * k;
     // بنبص قدام العربية مش عليها، عشان الشارع والبحر يبانوا
-    camera.setTarget(new BABYLON.Vector3(tuk.position.x + Math.sin(a) * 7.0, tuk.position.y + 2.4, tuk.position.z + Math.cos(a) * 7.0));
+    camera.setTarget(new BABYLON.Vector3(tuk.position.x + Math.sin(a) * 5.0, tuk.position.y + 3.2, tuk.position.z + Math.cos(a) * 5.0));
     drawMap();
   }
 
-  camera.position.set(START.x - Math.sin(START.heading) * 13.5, 6.8, START.z - Math.cos(START.heading) * 13.5);
-  camera.setTarget(new BABYLON.Vector3(START.x + Math.sin(START.heading) * 7.0, 2.4, START.z + Math.cos(START.heading) * 7.0));
+  camera.position.set(START.x - Math.sin(START.heading) * 12.0, 6.2, START.z - Math.cos(START.heading) * 12.0);
+  camera.setTarget(new BABYLON.Vector3(START.x + Math.sin(START.heading) * 5.0, 3.2, START.z + Math.cos(START.heading) * 5.0));
 
   /* ===== كاسيت: بيحمّل الأغنية أول ما يتداس عليه بس ===== */
   const cass = document.getElementById('cass');
