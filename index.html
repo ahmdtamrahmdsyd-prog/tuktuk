@@ -785,7 +785,7 @@ engine.setHardwareScalingLevel(IS_MOB?1.4:1);
 const scene = new BABYLON.Scene(engine);
 scene.clearColor = new BABYLON.Color4(0.81, 0.88, 0.94, 1);
 scene.fogMode = BABYLON.Scene.FOGMODE_EXP2;
-scene.fogDensity = 0.0019;
+scene.fogDensity = 0.0024;   // ضباب بحري يخفي حدود الحتات البعيدة
 scene.fogColor = new BABYLON.Color3(0.89, 0.93, 0.96);
 const camera = new BABYLON.FreeCamera('cam', new BABYLON.Vector3(-45, 2.5, 0), scene);
 camera.setTarget(new BABYLON.Vector3(70, 2.6, 0));
@@ -952,6 +952,7 @@ M.awnCols = [M.awn1, M.awn2, M.awn3];
 window.GEO = (function () {
   'use strict';
   const groups = new Map();
+  let deferred = [];
   const stack = [];
   let cur = { x: 0, y: 0, z: 0, c: 1, s: 0 };
   const T = {};
@@ -962,14 +963,18 @@ window.GEO = (function () {
   function tplCyl(t) { const k = 'cyl' + t; return T[k] || (T[k] = BABYLON.VertexData.CreateCylinder({ height: 1, diameterTop: 1, diameterBottom: 1, tessellation: t })); }
   function tplSph(s) { const k = 'sph' + s; return T[k] || (T[k] = BABYLON.VertexData.CreateSphere({ diameter: 1, segments: s })); }
 
-  function grp(mat, key) {
-    const k = key || ('m' + mat.uniqueId);
+  const CHUNK = 400, CH_X0 = -660;      // المدينة بتتقسم حتت بطول ١٢٠ متر على محور الشارع
+  function chunkOf(wx) { return Math.floor((wx - CH_X0) / CHUNK); }
+  function grp(mat, wx) {
+    const c = (wx === undefined) ? -1 : chunkOf(wx);
+    const k = 'm' + mat.uniqueId + (c >= 0 ? '_c' + c : '');
     let g = groups.get(k);
-    if (!g) { g = { mat: mat, pos: [], nrm: [], uv: [], idx: [], n: 0, shadow: false, mesh: null }; groups.set(k, g); }
+    if (!g) { g = { mat: mat, chunk: c, pos: [], nrm: [], uv: [], idx: [], n: 0, shadow: false, mesh: null }; groups.set(k, g); }
     return g;
   }
 
-  function emit(g, tpl, sx, sy, sz, lx, ly, lz, ry, rz, rx, us, vs, uvN) {
+  function emit(mg, tpl, sx, sy, sz, lx, ly, lz, ry, rz, rx, us, vs, uvN) {
+    const g = (mg && mg.pos) ? mg : grp(mg, cur.x + (lx || 0) * cur.c + (lz || 0) * cur.s);
     const p = tpl.positions, n = tpl.normals, u = tpl.uvs, ind = tpl.indices;
     const base = g.n;
     const cZ = rz ? Math.cos(rz) : 1, sZ = rz ? Math.sin(rz) : 0;
@@ -1005,38 +1010,39 @@ window.GEO = (function () {
     pop: function () { cur = stack.pop() || { x: 0, y: 0, z: 0, c: 1, s: 0 }; },
     /* صندوق: الدوران المحلي حوالين z بعدين x، وبعدها تحويل الأب */
     box: function (mat, w, h, d, x, y, z, rz, rx) {
-      emit(grp(mat), tplBox(), w, h, d, x || 0, y || 0, z || 0, 0, rz || 0, rx || 0, 1, 1, null);
+      emit(mat, tplBox(), w, h, d, x || 0, y || 0, z || 0, 0, rz || 0, rx || 0, 1, 1, null);
     },
     /* صندوق بترتيب UV لكل وش (عمارات الـLOD: شبابيك متكررة) */
     boxLod: function (mat, w, h, d, x, y, z, uvN) {
-      emit(grp(mat), tplBox(), w, h, d, x || 0, y || 0, z || 0, 0, 0, 0, 1, 1, uvN);
+      emit(mat, tplBox(), w, h, d, x || 0, y || 0, z || 0, 0, 0, 0, 1, 1, uvN);
     },
     /* صندوق بمقياس UV موحّد (البردورة) */
     boxUV: function (mat, w, h, d, x, y, z, us, vs, rz) {
-      emit(grp(mat), tplBox(), w, h, d, x || 0, y || 0, z || 0, 0, rz || 0, 0, us, vs, null);
+      emit(mat, tplBox(), w, h, d, x || 0, y || 0, z || 0, 0, rz || 0, 0, us, vs, null);
     },
     cyl: function (mat, dia, h, tess, x, y, z, rx, rz) {
-      emit(grp(mat), tplCyl(tess || 8), dia, h, dia, x || 0, y || 0, z || 0, 0, rz || 0, rx || 0, 1, 1, null);
+      emit(mat, tplCyl(tess || 8), dia, h, dia, x || 0, y || 0, z || 0, 0, rz || 0, rx || 0, 1, 1, null);
     },
     sph: function (mat, dia, seg, x, y, z) {
-      emit(grp(mat), tplSph(seg || 6), dia, dia, dia, x || 0, y || 0, z || 0, 0, 0, 0, 1, 1, null);
+      emit(mat, tplSph(seg || 6), dia, dia, dia, x || 0, y || 0, z || 0, 0, 0, 0, 1, 1, null);
     },
     plane: function (mat, w, h, x, y, z, ry) {
-      emit(grp(mat), tplPlane(), w, h, 1, x || 0, y || 0, z || 0, ry || 0, 0, 0, 1, 1, null);
+      emit(mat, tplPlane(), w, h, 1, x || 0, y || 0, z || 0, ry || 0, 0, 0, 1, 1, null);
     },
     /* أرضية أفقية بترتيب UV (الأسفلت والرصيف) */
     ground: function (mat, w, d, x, y, z, us, vs) {
-      emit(grp(mat), tplGround(), w, 1, d, x || 0, y || 0, z || 0, 0, 0, 0, us || 1, vs || 1, null);
+      emit(mat, tplGround(), w, 1, d, x || 0, y || 0, z || 0, 0, 0, 0, us || 1, vs || 1, null);
     },
     /* مِشّ مخصص (إشارات المرور): مفتاح باسم ثابت عشان نلاقيه بعد الدمج */
     mesh: function (key) { const g = groups.get(key); return g ? g.mesh : null; },
     all: function () { return groups; },
-    flush: function (scene, sg) {
+    flush: function (scene, sg, nearX, nearR) {
       const NOSHADOW = { asphaltMain: 1, walkMain: 1, cbm: 1, sandM: 1, skym: 1 };
       function castsShadow(name) { return !NOSHADOW[name] && !/^lod\d+$/.test(name || ''); }
       const out = [];
-      groups.forEach(function (g, k) {
-        if (!g.n) return;
+      deferred = [];
+      function build(g, k) {
+        if (!g.n || g.mesh) return;
         const m = new BABYLON.Mesh('geo_' + k, scene);
         const vd = new BABYLON.VertexData();
         vd.positions = new Float32Array(g.pos);
@@ -1047,20 +1053,97 @@ window.GEO = (function () {
         m.material = g.mat;
         m.isPickable = false;
         m.receiveShadows = true;
-        m.alwaysSelectAsActiveMesh = true;
+        // الحتت البعيدة بتتقفل، فبابل يقدر يستبعدها من الفريم
+        m.alwaysSelectAsActiveMesh = (g.chunk < 0);
         m.freezeWorldMatrix();
         m.doNotSyncBoundingInfo = true;
         if (sg && castsShadow(g.mat.name)) sg.addShadowCaster(m, false);
+        if (g.chunk >= 0 && window.STREAM) window.STREAM.add(m, g.chunk);
         g.mesh = m;
         out.push(m);
         g.pos = g.nrm = g.uv = g.idx = null;
+      }
+      groups.forEach(function (g, k) {
+        if (!g.n) return;
+        // الحتت اللي حوالين العربية بس بتتبني دلوقتي، الباقي بعد ما اللعبة تفتح
+        if (g.chunk >= 0 && nearX !== undefined && Math.abs((g.chunk + 0.5) * CHUNK + CH_X0 - nearX) > nearR) { deferred.push([g, k]); return; }
+        build(g, k);
       });
       return out;
-    }
+    },
+    /* بناء الحتت المؤجلة شوية بشوية بعد ما اللعبة تفتح */
+    pump: function (n) {
+      let made = 0;
+      while (deferred.length && made < n) {
+        const it = deferred.shift();
+        const g = it[0], k = it[1];
+        if (!g.n || g.mesh) continue;
+        const scene = window.SCENE || BABYLON.EngineStore.Instances[0].scenes[0];
+        const sg = window.SG;
+        const m = new BABYLON.Mesh('geo_' + k, scene);
+        const vd = new BABYLON.VertexData();
+        vd.positions = new Float32Array(g.pos);
+        vd.normals = new Float32Array(g.nrm);
+        vd.uvs = new Float32Array(g.uv);
+        vd.indices = (g.n > 65535) ? new Uint32Array(g.idx) : new Uint16Array(g.idx);
+        vd.applyToMesh(m);
+        m.material = g.mat;
+        m.isPickable = false;
+        m.receiveShadows = true;
+        m.alwaysSelectAsActiveMesh = false;
+        m.freezeWorldMatrix();
+        m.doNotSyncBoundingInfo = true;
+        const noSh = { asphaltMain: 1, walkMain: 1, cbm: 1, sandM: 1, skym: 1 };
+        if (sg && !noSh[g.mat.name] && !/^lod\d+$/.test(g.mat.name || '')) sg.addShadowCaster(m, false);
+        if (window.STREAM) window.STREAM.add(m, g.chunk);
+        g.mesh = m;
+        g.pos = g.nrm = g.uv = g.idx = null;
+        made++;
+      }
+      return deferred.length;
+    },
+    deferred: function () { return deferred.length; }
   };
   return G;
 })();
 
+
+/* ===== تحميل المدينة حتة حتة: الحتت البعيدة بتتقفل ومش بتترسم ===== */
+window.STREAM = (function () {
+  const CH = 400, X0 = -660;
+  const RAD = 420;                       // نصف قطر الحتت المفتوحة حوالين العربية
+  const byChunk = new Map();
+  let lastX = null, lastR = -1;
+  function add(mesh, chunk) {
+    if (chunk === undefined || chunk < 0) return;
+    let a = byChunk.get(chunk);
+    if (!a) { a = []; byChunk.set(chunk, a); }
+    a.push(mesh);
+  }
+  function update(x, rad) {
+    const r = (rad === undefined) ? RAD : rad;
+    if (lastX !== null && Math.abs(x - lastX) < 15 && r === lastR) return;
+    lastX = x; lastR = r;
+    byChunk.forEach(function (list, c) {
+      const a = c * CH + X0, b = a + CH;          // حدود الحتة، مش مركزها
+      const d = (x < a) ? (a - x) : (x > b ? x - b : 0);
+      const en = d <= r;
+      for (let i = 0; i < list.length; i++) if (list[i].isEnabled() !== en) list[i].setEnabled(en);
+    });
+  }
+  function stats(x) {
+    const px = (x === undefined) ? (lastX === null ? 0 : lastX) : x;
+    let on = 0, off = 0, meshesOn = 0, meshesOff = 0;
+    byChunk.forEach(function (list, c) {
+      const a = c * CH + X0, b = a + CH;
+      const d = (px < a) ? (a - px) : (px > b ? px - b : 0);
+      const en = d <= RAD;
+      if (en) { on++; meshesOn += list.length; } else { off++; meshesOff += list.length; }
+    });
+    return { chunksTotal: byChunk.size, chunksOn: on, chunksOff: off, meshesOn: meshesOn, meshesOff: meshesOff, radius: RAD, chunk: CH };
+  }
+  return { add: add, update: update, stats: stats, size: CH, x0: X0, radius: RAD };
+})();
 
 /* ===== تصادم مع العمارات: صندوق لكل مبنى + شبكة مكانية ===== */
 window.CITY_ADD = (function () {
@@ -1618,7 +1701,7 @@ window.life = LIFE_ON ? TK.buildLife(scene, {
 /* ===== دمج كل هندسة المدينة في مِشّات قليلة (بدل آلاف المِشّات) ===== */
 (function () {
   const t0 = performance.now();
-  window.GEO_MESHES = window.GEO.flush(scene, sg);
+  window.GEO_MESHES = window.GEO.flush(scene, sg, -60, 1);   // أول ما تفتح: الحتة اللي فيها العربية وبس   // أول ما تفتح: الحتة اللي فيها العربية وبس
   // المدينة ساكنة: خريطة الظل تترسم مرة واحدة وبعدها تتجمّد
   window.SG = sg;
   const sm = sg.getShadowMap ? sg.getShadowMap() : null;
@@ -2088,6 +2171,9 @@ engine.runRenderLoop(function () {
   if (window.traffic) window.traffic.update(dt);
   if (window.life) window.life.update(dt);
   if (window.TUK) window.TUK.step(dt);
+  // افتح الحتت اللي حوالين العربية، وابني الباقي شوية بشوية
+  if (window.STREAM && window.TUK) window.STREAM.update(window.TUK.node.position.x);
+  if (window.GEO && window.GEO.pump) { if (window.GEO.pump(8) === 0) window.GEO.pump = null; }
   scene.render();
 });
 window.addEventListener('resize', function () { engine.resize(); });
@@ -2097,4 +2183,4 @@ if (window.visualViewport) window.visualViewport.addEventListener('resize', func
 
 </script>
 </body>
-                                   </html>
+  </html>
