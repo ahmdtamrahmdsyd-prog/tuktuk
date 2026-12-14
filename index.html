@@ -1579,6 +1579,14 @@ window.ROAD_H = roadHeight;
       window.CITY_ADD(x + 3.5, 9.9, 3.6, 0.35, 0);
       window.CITY_ADD(x + 3.5, -9.9, 3.6, 0.35, 0);
     }
+    // أعمدة تحت بدن الكوبري (بره مسار الشارع العرضي) عشان مايبقاش طاير
+    for (const px of [FX - BR_HALF + 3.5, FX - 9.5, FX + 9.5, FX + BR_HALF - 3.5]) {
+      const hh = fh(px);
+      if (hh < 1.1) continue;
+      for (const pz of [-8.8, 8.8]) {
+        G.cyl(M.stone, 0.9, hh - 0.55, 8, px, (hh - 0.55) / 2, pz);
+      }
+    }
     // الشارع العرضي اللي بيعدي تحت الكوبري
     G.box(ASPH_M, 11, 0.06, 56, FX, 0.02, 0);
     // حيطة ساندة قصيرة على جنب الشارع العرضي تحت الكوبري
@@ -2233,8 +2241,9 @@ function mergeModelParts(root) {
   const list = [
     ['6-d27-domed-stone-mosque.glb', 58, PROM_Z, 15, Math.PI],       // الجامع الكبير عند الكوبري
     ['8-d29-stone-minaret-tower.glb', 74, PROM_Z, 22, 0],            // المأذنة جنبه
-    ['7-d28-low-poly-mosque.glb', -186, PROM_Z, 13, Math.PI],
-    ['6-d27-domed-stone-mosque.glb', -322, PROM_Z, 16, Math.PI]
+    ['7-d28-low-poly-mosque.glb', -186, PROM_Z, 13, Math.PI]
+    // اتشال الجامع اللي كان على x=-322: على مقياس 16 متر بقى حيطة مصمتة على الممشى وسقفه البارز
+    // كان بيبان كألواح طايرة. الممشى عند الكوبري بيفضل مفتوح للبحر.
   ];
   let pending = list.length;
   function ready() { pending--; }
