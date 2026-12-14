@@ -355,8 +355,10 @@ window.TK = window.TK || {};
       // يافطة (زي ما كانت: مِشّ مستقل، بياخد قرار عشوائي واحد)
       if (rnd() < 0.85) {
         sharedMats(scene);
-        // اليافطة زي ما هي (كانت مِشّ مستقل) — كلها في مِشّ واحد بخامة واحدة
-        G.plane(SIGN_MATS[0], openW + 0.4, 0.85, lx, FH + 0.55, zFront + 0.30);
+        // اليافطة زي ما هي. لازم ناخد نفس رقم العشوائية بتاع اختيار اليافطة
+        // عشان تسلسل العشوائية بتاع المدينة كلها يفضل زي ما هو
+        const si = Math.floor(rnd() * SIGN_MATS.length);
+        G.plane(SIGN_MATS[si], openW + 0.4, 0.85, lx, FH + 0.55, zFront + 0.30);
       }
     }
 
@@ -922,6 +924,7 @@ window.GEO = (function () {
     all: function () { return groups; },
     flush: function (scene, sg) {
       const NOSHADOW = { asphaltMain: 1, walkMain: 1, cbm: 1, sandM: 1, skym: 1 };
+      function castsShadow(name) { return !NOSHADOW[name] && !/^lod\d+$/.test(name || ''); }
       const out = [];
       groups.forEach(function (g, k) {
         if (!g.n) return;
@@ -938,7 +941,7 @@ window.GEO = (function () {
         m.alwaysSelectAsActiveMesh = true;
         m.freezeWorldMatrix();
         m.doNotSyncBoundingInfo = true;
-        if (sg && !NOSHADOW[g.mat.name]) sg.addShadowCaster(m, false);
+        if (sg && castsShadow(g.mat.name)) sg.addShadowCaster(m, false);
         g.mesh = m;
         out.push(m);
         g.pos = g.nrm = g.uv = g.idx = null;
@@ -1560,4 +1563,4 @@ window.addEventListener('resize', function () { engine.resize(); });
 
 </script>
 </body>
-  </html>
+      </html>
