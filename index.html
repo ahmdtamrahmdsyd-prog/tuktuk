@@ -905,14 +905,16 @@ window.__paintTex = function () {
     });
     // بلاط الممشى: مربعات بمفاصل ووسخ
     const pave = mk('tPave', function (c, S) {
-      c.fillStyle = '#b3ad9e'; c.fillRect(0, 0, S, S);
+      // بلاط إنترلوك أحمر ورمادي بترتيب متبادل زي ممشى الكورنيش
+      c.fillStyle = '#6e5a52'; c.fillRect(0, 0, S, S);
       const n = 4, cell = S / n;
+      const reds = ['#a4443a', '#94413a', '#b04f40'], greys = ['#9a9691', '#8d8a85', '#a5a19a'];
       for (let i = 0; i < n; i++) for (let j = 0; j < n; j++) {
-        const v = 168 + Math.floor(Math.random() * 22);
-        c.fillStyle = 'rgb(' + v + ',' + (v - 6) + ',' + (v - 22) + ')';
+        const pick = ((i + j) % 2 === 0) ? reds : greys;
+        c.fillStyle = pick[(i * 3 + j) % pick.length];
         c.fillRect(i * cell + 2, j * cell + 2, cell - 4, cell - 4);
       }
-      c.strokeStyle = 'rgba(70,64,55,0.55)'; c.lineWidth = 3;
+      c.strokeStyle = 'rgba(60,50,45,0.5)'; c.lineWidth = 3;
       for (let i = 0; i <= n; i++) {
         c.beginPath(); c.moveTo(i * cell, 0); c.lineTo(i * cell, S); c.stroke();
         c.beginPath(); c.moveTo(0, i * cell); c.lineTo(S, i * cell); c.stroke();
@@ -936,7 +938,7 @@ window.__paintTex = function () {
       mat.diffuseTexture.vScale = v || 1;
     }
     put(M.trim, plaster, 1, 1);
-    put(M.pave, pave, 2, 2);
+    put(M.pave, pave, 1, 1);
     put(M.stone, pave, 2, 1);
     put(M.water, water, 40, 20);
     put(M.iron, plaster, 1, 1);
@@ -1251,6 +1253,23 @@ const CURB_M = new BABYLON.StandardMaterial('cbm', scene);
 CURB_M.diffuseTexture = CURB_T;
 CURB_M.specularColor = new BABYLON.Color3(0.05, 0.05, 0.05);
 
+/* بردورة أسود/أبيض على حرف الممشى من ناحية البحر */
+const BW_T = new BABYLON.DynamicTexture('bwt', { width: 64, height: 16 }, scene, false);
+{
+  const c = BW_T.getContext();
+  c.fillStyle = '#f2efe8'; c.fillRect(0, 0, 64, 16);
+  c.fillStyle = '#242424'; c.fillRect(32, 0, 32, 16);
+  BW_T.update(false);
+  BW_T.anisotropicFilteringLevel = 1;
+}
+const BW_M = new BABYLON.StandardMaterial('bwm', scene);
+BW_M.diffuseTexture = BW_T;
+BW_M.specularColor = new BABYLON.Color3(0.05, 0.05, 0.05);
+
+function curbBW(x, z, len, alongX) {
+  window.GEO.boxUV(BW_M, alongX ? len : 0.45, 0.3, alongX ? 0.45 : len, x, 0.15, z, len / 2.4, 1);
+}
+
 function curbRun(x, z, len, alongX) {
   // خامة بردورة واحدة مشتركة، وترتيب الـUV متحوّل جوّه الهندسة (زي uScale الأول)
   window.GEO.boxUV(CURB_M, alongX ? len : 0.5, 0.34, alongX ? 0.5 : len, x, 0.17, z, len / 3.2, 1);
@@ -1450,11 +1469,17 @@ window.ROAD_H = roadHeight;
   G.box(M.stone, GAP0 + 1200, 2.6, 1.2, (-1200 + GAP0) / 2, 0.1, SEA_Z + 0.6);
   G.box(M.stone, 1200 - GAP1, 2.6, 1.2, (GAP1 + 1200) / 2, 0.1, SEA_Z + 0.6);
   // ممشى الكورنيش (نصين)
-  G.box(M.pave, GAP0 + 1200, 0.12, 17, (-1200 + GAP0) / 2, 0.06, SEA_Z + 9.5);
-  G.box(M.pave, 1200 - GAP1, 0.12, 17, (GAP1 + 1200) / 2, 0.06, SEA_Z + 9.5);
+  // بلاط الممشى: UV متكرر على قد المساحة، فالبلكة تفضل بلكة مهما طال الممشى
+  G.boxUV(M.pave, GAP0 + 1200, 0.12, 17, (-1200 + GAP0) / 2, 0.06, SEA_Z + 9.5, (GAP0 + 1200) / 3.2, 17 / 3.2);
+  G.boxUV(M.pave, 1200 - GAP1, 0.12, 17, (GAP1 + 1200) / 2, 0.06, SEA_Z + 9.5, (1200 - GAP1) / 3.2, 17 / 3.2);
 
   // فواصل بلاط
   for (let x = -1200; x < 1200; x += 4) { if (x > GAP0 && x < GAP1) continue; G.box(M.stone, 0.08, 0.02, 16.6, x, 0.13, SEA_Z + 9.5); }
+  // حرف الممشى من ناحية البحر: بردورة أسود وأبيض
+  for (let x = -1200; x < 1200; x += 3) {
+    if (x > GAP0 && x < GAP1) continue;
+    curbBW(x + 1.5, SEA_Z + 2.2, 3, true);
+  }
   // كرنيشة حد الشارع
   G.box(M.trim, GAP0 + 1200, 0.22, 0.5, (-1200 + GAP0) / 2, 0.11, SEA_Z + 17.9);
   G.box(M.trim, 1200 - GAP1, 0.22, 0.5, (GAP1 + 1200) / 2, 0.11, SEA_Z + 17.9);
@@ -2229,4 +2254,4 @@ if (window.visualViewport) window.visualViewport.addEventListener('resize', func
 
 </script>
 </body>
-                                   </html>
+                    </html>
