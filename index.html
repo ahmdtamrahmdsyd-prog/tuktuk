@@ -1563,7 +1563,7 @@ window.ROAD_H = roadHeight;
     G.box(M.iron, 0.12, 0.45, 0.12, x + 0.75, 0.32, SEA_Z + 13.4);
   }
   // نخيل وأعمدة نور
-  for (let x = -600; x < 600; x += 30) { if (x + 7 > GAP0 && x + 7 < GAP1) continue; palm(x + 7, SEA_Z + 7.5); }
+  for (let x = -600; x < 600; x += 36) { if (x + 7 > GAP0 && x + 7 < GAP1) continue; palm(x + 7, SEA_Z + 12.5 + (rnd() - 0.5) * 2.4); }
   for (let x = -600; x < 600; x += 45) {
     if (x > GAP0 && x < GAP1) continue;
     G.cyl(M.pole, 0.16, 5.2, 8, x, 2.6, SEA_Z + 15.0);
@@ -1828,7 +1828,8 @@ function oldCar(x, z, colorMat, flip) {
 /* نخيل */
 function palm(x, z) {
   const G = window.GEO;
-  G.cyl(M.trunk, 0.45, 7, 8, x, 3.5, z);
+  G.cyl(M.trunk, 0.52, 3.6, 8, x, 1.8, z);      // جذع متدرّج: أتخن تحت
+  G.cyl(M.trunk, 0.40, 3.6, 8, x, 5.3, z);
   G.cyl(M.trunk, 0.75, 0.7, 8, x, 7.05, z);          // قلب النخلة
   // سعف متموّج: كل سعفة ٣ قطع بتنزل لتحت وتضيق عند الطرف
   const SEGS = [[1.20, 0.58, -0.12], [1.05, 0.50, -0.46], [0.85, 0.40, -0.88]];
@@ -1881,7 +1882,7 @@ for (const p of [[-14, 9.6], [26, -9.8], [-70, 9.6]]) {
 /* مأذنة بعيدة */
 (function minaret() {
   const G = window.GEO;
-  const x = -150, z = -70;
+  const x = -150, z = 44;   // جوه المدينة ورا صف العمارات، مش في المية
   G.cyl(M.trim, 4.2, 26, 10, x, 13, z);
   G.cyl(M.trim, 5.4, 0.8, 10, x, 26, z);
   G.cyl(M.trim, 2.4, 12, 10, x, 32, z);
@@ -2422,4 +2423,4 @@ if (window.visualViewport) window.visualViewport.addEventListener('resize', func
 
 </script>
 </body>
-</html>
+                                   </html>
