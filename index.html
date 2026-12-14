@@ -1472,11 +1472,18 @@ detailRow(1, -DETAIL_X, DETAIL_X);
 /* ===== الكورنيش: بحر على جهة، مدينة على الجهة التانية ===== */
 /* الكوبري: الشارع بيطلع فوق خور مية عند x=140 ويرجع ينزل */
 const BR_X = 140, BR_HALF = 28, BR_TOP = 2.6;
+// كباري كمان: طريق فوق شارع عرضي (من غير خور) — عشان يبقى فيه أكتر من معبر
+const FLY = [{ x: -300, top: 2.4 }, { x: 470, top: 2.2 }];
+function bump(x, cx, half, top) {
+  const d = Math.abs(x - cx);
+  if (d >= half) return 0;
+  const t = 1 - d / half;
+  return top * (t * t * (3 - 2 * t));      // منحدر ناعم
+}
 function roadHeight(x) {
-  const d = Math.abs(x - BR_X);
-  if (d >= BR_HALF) return 0;
-  const t = 1 - d / BR_HALF;
-  return BR_TOP * (t * t * (3 - 2 * t));   // منحدر ناعم
+  let h = bump(x, BR_X, BR_HALF, BR_TOP);
+  for (let i = 0; i < FLY.length; i++) h = Math.max(h, bump(x, FLY[i].x, BR_HALF, FLY[i].top));
+  return h;
 }
 window.ROAD_H = roadHeight;
 
@@ -1553,6 +1560,33 @@ window.ROAD_H = roadHeight;
     window.CITY_ADD(x + 3.5, 9.9, 3.6, 0.35, 0);
     window.CITY_ADD(x + 3.5, -9.9, 3.6, 0.35, 0);
   }
+  /* ===== كوبريين تانيين: الطريق بيطلع فوق شارع عرضي ===== */
+  for (let fi = 0; fi < FLY.length; fi++) {
+    const FX = FLY[fi].x, FTOP = FLY[fi].top;
+    const fh = function (x) { return bump(x, FX, BR_HALF, FTOP); };
+    for (let x = FX - BR_HALF; x < FX + BR_HALF; x += SL) {
+      const xc = x + SL / 2, h = fh(xc);
+      const ang = Math.atan((fh(xc + 0.3) - fh(xc - 0.3)) / 0.6);
+      G.box(M.stone, SL * 1.02, 0.6, 20.5, xc, h - 0.42, 0);                        // بدن
+      G.boxUV(ASPH_M, SL * 1.3, 0.1, 19.0, xc, h - 0.05, 0, SL * 1.3 / 3.3, 19 / 3.3, ang); // أسفلت
+      G.box(M.stone, SL * 1.02, 1.15, 0.4, xc, h + 0.57, 9.9);                       // درابزين
+      G.box(M.stone, SL * 1.02, 1.15, 0.4, xc, h + 0.57, -9.9);
+      G.box(M.iron, SL * 1.02, 0.08, 0.14, xc, h + 1.2, 9.9);
+      G.box(M.iron, SL * 1.02, 0.08, 0.14, xc, h + 1.2, -9.9);
+    }
+    // حواجز التصادم على الجنبين
+    for (let x = FX - BR_HALF; x < FX + BR_HALF; x += 7) {
+      window.CITY_ADD(x + 3.5, 9.9, 3.6, 0.35, 0);
+      window.CITY_ADD(x + 3.5, -9.9, 3.6, 0.35, 0);
+    }
+    // الشارع العرضي اللي بيعدي تحت الكوبري
+    G.box(ASPH_M, 11, 0.06, 56, FX, 0.02, 0);
+    // حيطة ساندة قصيرة على جنب الشارع العرضي تحت الكوبري
+    for (const sz of [-1, 1]) {
+      G.box(M.stone, 11.6, 2.2, 0.4, FX, 1.1, sz * 10.6);
+    }
+  }
+
   // أعمدة الكوبري في الخور
   G.cyl(M.stone, 1.1, 3.6, 10, 132, -0.6, 5.5);
   G.cyl(M.stone, 1.1, 3.6, 10, 148, -0.6, 5.5);
