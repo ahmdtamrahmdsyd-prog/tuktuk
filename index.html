@@ -1,7 +1,7 @@
 <!DOCTYPE html>
 <html lang="ar" dir="rtl">
 <head>
-<meta charset="utf-8">
+<meta charset="utf-8"><link rel="icon" href="data:,">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
 <title>توك توك زعبولا</title>
 <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
@@ -1644,6 +1644,11 @@ window.ROAD_H = roadHeight;
   // سور صغير حوالين فتحة الخور في الممشى
   G.box(M.iron, 0.08, 1.0, 18, GAP0 - 0.4, 1.4, SEA_Z + 9.5);
   G.box(M.iron, 0.08, 1.0, 18, GAP1 + 0.4, 1.4, SEA_Z + 9.5);
+  // حاجز البحر: صندوق تصادم متصل على خط السور — التوك توك ميدخلش المية
+  for (let hx = -HALF; hx < HALF; hx += 10) {
+    if (hx > GAP0 - 6 && hx < GAP1 + 6) continue;   // فتحة الخور
+    window.CITY_ADD(hx + 5, SEA_Z + 1.5, 5.2, 0.8, 0);
+  }
 })();
 
 /* ===== صفوف العمارات على طول كل الشوارع (من غير ما تسد التقاطعات) ===== */
@@ -2417,4 +2422,4 @@ if (window.visualViewport) window.visualViewport.addEventListener('resize', func
 
 </script>
 </body>
-                                   </html>
+</html>
