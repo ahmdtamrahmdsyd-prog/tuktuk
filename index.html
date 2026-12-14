@@ -863,12 +863,12 @@ mat('carA', '#8a2b2b'); mat('carB', '#2b4a6b'); mat('carC', '#c9c4b4');
 mat('wire', '#1a1a1a'); mat('billboard', '#c0392b', 0.35);
 mat('awn1', '#b23b3b'); mat('awn2', '#2f6b4f'); mat('awn3', '#3b5f8a');
 mat('shopLit', '#ffe0a8', 0.55);
-mat('water', '#1d5f7d', 0.08); mat('stone', '#d9cbaa'); mat('pave', '#b3ad9e');
+mat('water', '#1d5f7d', 0.08); mat('stone', '#d9cbaa'); mat('pave', '#b3ad9e'); mat('asphalt', '#35353a');
 
 /* ===== خامات مولّدة بالكود (مفيش صور بتتحمّل) — بتتحط على نفس الماتيريالز ===== */
-(function makeTextures() {
+window.__paintTex = function () {
   try {
-    const S = 256;
+    const S = 128;
     function mk(name, paint) {
       const t = new BABYLON.DynamicTexture(name, { width: S, height: S }, scene, true);
       const c = t.getContext();
@@ -902,20 +902,6 @@ mat('water', '#1d5f7d', 0.08); mat('stone', '#d9cbaa'); mat('pave', '#b3ad9e');
         c.stroke();
       }
       grain(c, S, 900, 40);
-    });
-    // أسفلت: حبيبات + رقع إصلاح
-    const asphalt = mk('tAsphalt', function (c, S) {
-      c.fillStyle = '#2a2a2c'; c.fillRect(0, 0, S, S);
-      for (let i = 0; i < 4000; i++) {
-        const v = 20 + Math.floor(Math.random() * 60);
-        c.fillStyle = 'rgba(' + v + ',' + v + ',' + (v + 4) + ',0.5)';
-        c.fillRect(Math.random() * S, Math.random() * S, 2, 2);
-      }
-      for (let i = 0; i < 6; i++) {
-        const x = Math.random() * S, y = Math.random() * S, w = 30 + Math.random() * 60, h = 20 + Math.random() * 50;
-        c.fillStyle = 'rgba(60,58,56,' + (0.2 + Math.random() * 0.25).toFixed(2) + ')';
-        c.beginPath(); c.ellipse(x, y, w / 2, h / 2, Math.random() * 3, 0, 6.3); c.fill();
-      }
     });
     // بلاط الممشى: مربعات بمفاصل ووسخ
     const pave = mk('tPave', function (c, S) {
@@ -955,9 +941,9 @@ mat('water', '#1d5f7d', 0.08); mat('stone', '#d9cbaa'); mat('pave', '#b3ad9e');
     put(M.water, water, 40, 20);
     put(M.iron, plaster, 1, 1);
     M.iron.diffuseColor = BABYLON.Color3.FromHexString('#5a5a54');
-    window.TEX_INFO = { atlas: S, count: 4, names: ['plaster', 'asphalt', 'pave', 'water'] };
+    window.TEX_INFO = { atlas: S, count: 4, names: ['plaster', 'pave', 'water', 'water'] };
   } catch (e) { if (window.console) console.log('TEX fail ' + e.message); }
-})();
+};
 M.awnCols = [M.awn1, M.awn2, M.awn3];
 
 /* ===== مُجمِّع الهندسة: المدينة كلها بتتبني كعدد صغير من المِشّات =====
@@ -1026,8 +1012,8 @@ window.GEO = (function () {
       emit(grp(mat), tplBox(), w, h, d, x || 0, y || 0, z || 0, 0, 0, 0, 1, 1, uvN);
     },
     /* صندوق بمقياس UV موحّد (البردورة) */
-    boxUV: function (mat, w, h, d, x, y, z, us, vs) {
-      emit(grp(mat), tplBox(), w, h, d, x || 0, y || 0, z || 0, 0, 0, 0, us, vs, null);
+    boxUV: function (mat, w, h, d, x, y, z, us, vs, rz) {
+      emit(grp(mat), tplBox(), w, h, d, x || 0, y || 0, z || 0, 0, rz || 0, 0, us, vs, null);
     },
     cyl: function (mat, dia, h, tess, x, y, z, rx, rz) {
       emit(grp(mat), tplCyl(tess || 8), dia, h, dia, x || 0, y || 0, z || 0, 0, rz || 0, rx || 0, 1, 1, null);
@@ -1132,8 +1118,11 @@ const sandMat = new BABYLON.StandardMaterial('sandM', scene);
 sandMat.diffuseTexture = sandTex;
 sandMat.diffuseColor = new BABYLON.Color3(1, 1, 1);
 sandMat.specularColor = new BABYLON.Color3(0.04, 0.04, 0.04);
-const ground = BABYLON.MeshBuilder.CreateGround('g', { width: 1500, height: 776 }, scene);
-ground.position.z = (750 + SEA_Z) / 2;   // الأرض بتخلص عند حرف البحر
+const groundA = BABYLON.MeshBuilder.CreateGround('gA', { width: 878, height: 776 }, scene);
+groundA.position.set(-311, 0, (750 + SEA_Z) / 2);
+const groundB = BABYLON.MeshBuilder.CreateGround('gB', { width: 598, height: 776 }, scene);
+groundB.position.set(451, 0, (750 + SEA_Z) / 2);
+const ground = groundA;   // الأرض بتخلص عند حرف البحر وبينها فتحة الخور
 ground.material = sandMat; ground.receiveShadows = true; ground.position.y = -0.08; ground.isPickable = false;
 
 /* خامات الأسفلت والرصيف */
@@ -1314,36 +1303,91 @@ function detailRow(zSide, xFrom, xTo) {
 detailRow(1, -DETAIL_X, DETAIL_X);
 
 /* ===== الكورنيش: بحر على جهة، مدينة على الجهة التانية ===== */
+/* الكوبري: الشارع بيطلع فوق خور مية عند x=140 ويرجع ينزل */
+const BR_X = 140, BR_HALF = 28, BR_TOP = 2.6;
+function roadHeight(x) {
+  const d = Math.abs(x - BR_X);
+  if (d >= BR_HALF) return 0;
+  const t = 1 - d / BR_HALF;
+  return BR_TOP * (t * t * (3 - 2 * t));   // منحدر ناعم
+}
+window.ROAD_H = roadHeight;
+
 (function corniche() {
   const G = window.GEO;
+  const GAP0 = 128, GAP1 = 152;            // فتحة الخور في الممشى
+
   // سطح المية عند منسوب الأسفلت بالظبط، فبيغطي أي طريق داخل ناحية البحر
-  G.box(M.water, 2400, 2.6, 900, 0, -2.3, SEA_Z - 450);   // السطح عند -1.0
-  // حيطة الكورنيش
-  G.box(M.stone, 2400, 2.6, 1.2, 0, 0.1, SEA_Z + 0.6);
-  // ممشى الكورنيش
-  G.box(M.pave, 2400, 0.12, 17, 0, 0.06, SEA_Z + 9.5);
-  // سور حديد على حرف المية
-  // فواصل بلاط على الممشى + كرنيشة على حد الشارع
-  for (let x = -1200; x < 1200; x += 4) G.box(M.stone, 0.08, 0.02, 16.6, x, 0.13, SEA_Z + 9.5);
-  G.box(M.trim, 2400, 0.22, 0.5, 0, 0.11, SEA_Z + 17.9);
-  // حدايل (بومبيهات) على طول الممشى
-  for (let x = -1200; x < 1200; x += 9) G.box(M.iron, 0.22, 0.85, 0.22, x, 0.55, SEA_Z + 17.4);
-  // كراسي كل ٤٠م
+  G.box(M.water, 2400, 2.6, 900, 0, -2.3, SEA_Z - 450);
+  // حيطة الكورنيش (نصين، والخور بينهم)
+  G.box(M.stone, GAP0 + 1200, 2.6, 1.2, (-1200 + GAP0) / 2, 0.1, SEA_Z + 0.6);
+  G.box(M.stone, 1200 - GAP1, 2.6, 1.2, (GAP1 + 1200) / 2, 0.1, SEA_Z + 0.6);
+  // ممشى الكورنيش (نصين)
+  G.box(M.pave, GAP0 + 1200, 0.12, 17, (-1200 + GAP0) / 2, 0.06, SEA_Z + 9.5);
+  G.box(M.pave, 1200 - GAP1, 0.12, 17, (GAP1 + 1200) / 2, 0.06, SEA_Z + 9.5);
+
+  // فواصل بلاط
+  for (let x = -1200; x < 1200; x += 4) { if (x > GAP0 && x < GAP1) continue; G.box(M.stone, 0.08, 0.02, 16.6, x, 0.13, SEA_Z + 9.5); }
+  // كرنيشة حد الشارع
+  G.box(M.trim, GAP0 + 1200, 0.22, 0.5, (-1200 + GAP0) / 2, 0.11, SEA_Z + 17.9);
+  G.box(M.trim, 1200 - GAP1, 0.22, 0.5, (GAP1 + 1200) / 2, 0.11, SEA_Z + 17.9);
+  // حدايل
+  for (let x = -1200; x < 1200; x += 9) { if (x > GAP0 && x < GAP1) continue; G.box(M.iron, 0.22, 0.85, 0.22, x, 0.55, SEA_Z + 17.4); }
+  // كراسي
   for (let x = -600; x < 600; x += 40) {
+    if (x > GAP0 && x < GAP1) continue;
     G.box(M.wood, 1.9, 0.12, 0.55, x, 0.55, SEA_Z + 13.4);
     G.box(M.wood, 1.9, 0.5, 0.1, x, 0.85, SEA_Z + 13.1);
     G.box(M.iron, 0.12, 0.45, 0.12, x - 0.75, 0.32, SEA_Z + 13.4);
     G.box(M.iron, 0.12, 0.45, 0.12, x + 0.75, 0.32, SEA_Z + 13.4);
   }
-  // نخيل كل ٣٠م + أعمدة نور كل ٤٥م
-  for (let x = -600; x < 600; x += 30) palm(x + 7, SEA_Z + 7.5);
+  // نخيل وأعمدة نور
+  for (let x = -600; x < 600; x += 30) { if (x + 7 > GAP0 && x + 7 < GAP1) continue; palm(x + 7, SEA_Z + 7.5); }
   for (let x = -600; x < 600; x += 45) {
+    if (x > GAP0 && x < GAP1) continue;
     G.cyl(M.pole, 0.16, 5.2, 8, x, 2.6, SEA_Z + 15.0);
     G.box(M.lamp, 0.5, 0.16, 0.5, x, 5.25, SEA_Z + 15.0);
   }
-  for (let x = -1200; x < 1200; x += 3) G.box(M.iron, 0.06, 1.0, 0.06, x, 1.9, SEA_Z + 1.0);
-  G.box(M.iron, 2400, 0.07, 0.07, 0, 2.42, SEA_Z + 1.0);
-  G.box(M.iron, 2400, 0.05, 0.05, 0, 1.92, SEA_Z + 1.0);
+  // سور حديد على حرف المية (نصين)
+  for (let x = -1200; x < 1200; x += 3) { if (x > GAP0 && x < GAP1) continue; G.box(M.iron, 0.06, 1.0, 0.06, x, 1.9, SEA_Z + 1.0); }
+  G.box(M.iron, GAP0 + 1200, 0.07, 0.07, (-1200 + GAP0) / 2, 2.42, SEA_Z + 1.0);
+  G.box(M.iron, 1200 - GAP1, 0.07, 0.07, (GAP1 + 1200) / 2, 2.42, SEA_Z + 1.0);
+  G.box(M.iron, GAP0 + 1200, 0.05, 0.05, (-1200 + GAP0) / 2, 1.92, SEA_Z + 1.0);
+  G.box(M.iron, 1200 - GAP1, 0.05, 0.05, (GAP1 + 1200) / 2, 1.92, SEA_Z + 1.0);
+
+  /* ===== الخور + الكوبري ===== */
+  // مية الخور طالعة من البحر ومعدّية تحت الشارع
+  G.box(M.water, GAP1 - GAP0, 2.4, 100, (GAP0 + GAP1) / 2, -2.2, 22);
+  // حيطة الخور على الجنبين
+  G.box(M.stone, 1.4, 3.0, 100, GAP0 - 0.7, -0.4, 22);
+  G.box(M.stone, 1.4, 3.0, 100, GAP1 + 0.7, -0.4, 22);
+  // بدن الكوبري: قطع بتتبع الميل
+  const SL = 0.7;                     // شرائح رفيعة عشان السطح يطلع ناعم مش درج
+  for (let x = BR_X - BR_HALF; x < BR_X + BR_HALF; x += SL) {
+    const xc = x + SL / 2, h = roadHeight(xc);
+    const ang = Math.atan((roadHeight(xc + 0.3) - roadHeight(xc - 0.3)) / 0.6);
+    G.box(M.stone, SL * 1.02, 0.6, 20.5, xc, h - 0.42, 0);
+    // سطح الكوبري مايل مع الميل، فمفيش درج بين الشرائح
+    G.boxUV(ASPH_M, SL * 1.3, 0.1, 19.0, xc, h - 0.05, 0, SL * 1.3 / 3.3, 19.0 / 3.3, ang);
+    // درابزين على الجنبين
+    G.box(M.stone, SL * 1.02, 1.15, 0.4, x + SL / 2, h + 0.57, 9.9);
+    G.box(M.stone, SL * 1.02, 1.15, 0.4, x + SL / 2, h + 0.57, -9.9);
+    G.box(M.iron, SL * 1.02, 0.08, 0.14, x + SL / 2, h + 1.2, 9.9);
+    G.box(M.iron, SL * 1.02, 0.08, 0.14, x + SL / 2, h + 1.2, -9.9);
+  }
+  // الدرابزين بيمنع العربية إنها تنزل من الكوبري (٨ صناديق تصادم كفاية)
+  for (let x = BR_X - BR_HALF; x < BR_X + BR_HALF; x += 7) {
+    window.CITY_ADD(x + 3.5, 9.9, 3.6, 0.35, 0);
+    window.CITY_ADD(x + 3.5, -9.9, 3.6, 0.35, 0);
+  }
+  // أعمدة الكوبري في الخور
+  G.cyl(M.stone, 1.1, 3.6, 10, 132, -0.6, 5.5);
+  G.cyl(M.stone, 1.1, 3.6, 10, 148, -0.6, 5.5);
+  G.cyl(M.stone, 1.1, 3.6, 10, 132, -0.6, -5.5);
+  G.cyl(M.stone, 1.1, 3.6, 10, 148, -0.6, -5.5);
+  // سور صغير حوالين فتحة الخور في الممشى
+  G.box(M.iron, 0.08, 1.0, 18, GAP0 - 0.4, 1.4, SEA_Z + 9.5);
+  G.box(M.iron, 0.08, 1.0, 18, GAP1 + 0.4, 1.4, SEA_Z + 9.5);
 })();
 
 /* ===== صفوف العمارات على طول كل الشوارع (من غير ما تسد التقاطعات) ===== */
@@ -1780,7 +1824,8 @@ function mergeModelParts(root) {
     st.roll += ((-steer * 0.07 * Math.min(1, Math.abs(st.speed) / 9)) - st.roll) * Math.min(1, dt * 6);
     tuk.rotation.z = st.roll;
     const now = performance.now();
-    tuk.position.y = Math.sin(now * 0.028) * 0.012 * Math.min(1, Math.abs(st.speed) / 8);
+    const rh = (window.ROAD_H ? window.ROAD_H(tuk.position.x) : 0);
+    tuk.position.y = rh + Math.sin(now * 0.028) * 0.012 * Math.min(1, Math.abs(st.speed) / 8);
     const blob = window.TUK_BLOB;
     if (blob) { blob.position.x = tuk.position.x; blob.position.z = tuk.position.z; blob.rotation.y = st.heading; }
     const hud = document.getElementById('hud');
@@ -1807,7 +1852,7 @@ function mergeModelParts(root) {
     const k = Math.min(1, dt * 5);
     camera.position.x += (cx - camera.position.x) * k;
     camera.position.z += (cz - camera.position.z) * k;
-    camera.position.y += (hgt - camera.position.y) * k;
+    camera.position.y += ((hgt + (window.ROAD_H ? window.ROAD_H(tuk.position.x) : 0)) - camera.position.y) * k;
     // بنبص قدام العربية مش عليها، عشان الشارع والبحر يبانوا
     camera.setTarget(new BABYLON.Vector3(tuk.position.x + Math.sin(a) * 5.0, tuk.position.y + 3.2, tuk.position.z + Math.cos(a) * 5.0));
     drawMap();
@@ -2009,6 +2054,8 @@ window.__tukReady = function (ok) {
   window.TK_READY_MS = Math.round(performance.now());
   if (window.console) console.log('TUKTUK ready model=' + ok);
   if (window.__boot) window.__boot(100, 'خلصنا');
+  // الخامات بتترسم بعد ما اللعبة تفتح، مش في وقت التحميل
+  setTimeout(function () { if (window.__paintTex) window.__paintTex(); }, 120);
 };
 // أمان: لو الموديل اتأخر أوقع من ٨ ثواني، نفتح برضه
 setTimeout(function () { window.__tukReady(false); }, 8000);
