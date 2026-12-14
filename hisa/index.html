@@ -1,5 +1,5 @@
 <!DOCTYPE html><html lang="ar" dir="rtl"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,user-scalable=no">
-<title>الحارة المصرية</title><script>const HISA_BUILD=16;document.title+=' · build '+HISA_BUILD;</script><style>body{margin:0;overflow:hidden;font-family:sans-serif;touch-action:none;background:#9cc4e4}
+<title>الحارة المصرية</title><script>const HISA_BUILD=17;document.title+=' · build '+HISA_BUILD;</script><style>body{margin:0;overflow:hidden;font-family:sans-serif;touch-action:none;background:#9cc4e4}
 button{position:fixed;width:64px;height:64px;border:0;border-radius:50%;background:#000a;color:#fff;font-size:24px;user-select:none;-webkit-user-select:none}
 #v{top:12px;right:12px;width:auto;height:44px;border-radius:22px;padding:0 18px;font-size:16px}</style>
 <button id="f" style="bottom:100px;left:92px">▲</button><button id="b" style="bottom:24px;left:92px">▼</button><button id="l" style="bottom:24px;left:18px">◀</button><button id="r" style="bottom:24px;left:166px">▶</button><button id="v">منظر من فوق</button>
@@ -275,15 +275,22 @@ async function loadPlayerModel(){
  const end=20+dv.getUint32(12,true),bin=end+8;
  const def=JSON.parse(new TextDecoder().decode(bytes.subarray(20,end))),pr=def.meshes[0].primitives[0];
  const view=i=>{const v=def.bufferViews[i],off=bin+(v.byteOffset||0);return bytes.subarray(off,off+v.byteLength)};
- const accessor=(i,k)=>{const a=def.accessors[i],v=view(a.bufferView),o=a.byteOffset||0;
- const types={5126:Float32Array,5125:Uint32Array,5123:Uint16Array,5121:Uint8Array,5120:Int8Array,5122:Int16Array},T=types[a.componentType];
- if(!T||a.count*k*T.BYTES_PER_ELEMENT+o>v.byteLength)throw Error('Invalid vehicle accessor');
- const arr=new T(v.slice(o,o+a.count*k*T.BYTES_PER_ELEMENT).buffer);return new THREE.BufferAttribute(arr,k,!!a.normalized);};
+ const types={5126:Float32Array,5125:Uint32Array,5123:Uint16Array,5121:Uint8Array,5120:Int8Array,5122:Int16Array};
+ const accessor=(i,k)=>{const a=def.accessors[i],bv=def.bufferViews[a.bufferView],raw=view(a.bufferView),T=types[a.componentType],comp=T.BYTES_PER_ELEMENT;
+ if(!T)throw Error('Invalid vehicle accessor');
+ const base=a.byteOffset||0,stride=bv.byteStride||comp*k;
+ if(base+(a.count-1)*stride+comp*k>raw.length)throw Error('Invalid vehicle accessor');
+ const out=new T(a.count*k);
+ if(stride===comp*k){out.set(new T(raw.slice(base,base+a.count*comp*k).buffer));}
+ else{const d8=new DataView(raw.buffer,raw.byteOffset,raw.byteLength);
+  for(let n=0;n<a.count;n++){const o=base+n*stride;for(let c=0;c<k;c++){const q=o+c*comp;
+   out[n*k+c]=a.componentType===5120?d8.getInt8(q):a.componentType===5123?d8.getUint16(q,true):a.componentType===5121?d8.getUint8(q):a.componentType===5122?d8.getInt16(q,true):d8.getFloat32(q,true);}}}
+ return new THREE.BufferAttribute(out,k,!!a.normalized);};
  const g=new THREE.BufferGeometry();g.setAttribute('position',accessor(pr.attributes.POSITION,3));g.setAttribute('normal',accessor(pr.attributes.NORMAL,3));g.setAttribute('uv',accessor(pr.attributes.TEXCOORD_0,2));g.setIndex(accessor(pr.indices,1));
  const material=def.materials[pr.material],image=def.images[def.textures[material.pbrMetallicRoughness.baseColorTexture.index].source];
  const url=URL.createObjectURL(new Blob([view(image.bufferView)],{type:image.mimeType}));
  const tex=await new Promise((resolve,reject)=>new THREE.TextureLoader().load(url,resolve,undefined,reject)).finally(()=>URL.revokeObjectURL(url));
- tex.flipY=false;tex.encoding=THREE.sRGBEncoding;
+ tex.flipY=false;tex.encoding=THREE.sRGBEncoding;tex.anisotropy=ren.capabilities.getMaxAnisotropy();
  const m=new THREE.Mesh(g,new THREE.MeshLambertMaterial({map:tex}));m.name='player-vehicle-glb';m.castShadow=true;m.receiveShadow=true;
  g.computeBoundingBox();const bb=g.boundingBox,k=1.9/(bb.max.y-bb.min.y);m.scale.setScalar(k);m.rotation.y=Math.PI;m.position.set(0,-bb.min.y*k,.02);
  for(const p of placeholderTuk){tk.remove(p);if(p.geometry!==wg)p.geometry.dispose();p.material.dispose();}
