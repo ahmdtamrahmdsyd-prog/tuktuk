@@ -12,7 +12,13 @@
 <meta property="og:url" content="https://ahmdtamrahmdsyd-prog.github.io/tuktuk/">
 <meta name="twitter:card" content="summary_large_image">
 
-<style>html,body{margin:0;overflow:hidden;background:#1a1410}canvas{width:100vw;height:100vh;display:block}@keyframes bootCrawl{from{width:5%}to{width:88%}}
+<style>html,body{margin:0;overflow:hidden;background:#1a1410;height:100%;-webkit-user-select:none;user-select:none;touch-action:none}
+canvas{width:100vw;height:100vh;display:block;touch-action:none}@keyframes bootCrawl{from{width:5%}to{width:88%}}
+#hud{position:fixed;top:10px;right:10px;z-index:50;color:#f0d24a;font-weight:900;font-size:15px;font-family:Cairo,system-ui,sans-serif;background:rgba(20,17,14,.55);border:2px solid #f0d24a;border-radius:12px;padding:6px 12px;display:none}
+#pads{position:fixed;inset:auto 0 0 0;z-index:60;display:none;justify-content:space-between;padding:14px 16px 22px;font-family:Cairo,system-ui,sans-serif}
+#pads .g{display:flex;gap:10px}
+#pads b{width:74px;height:74px;border-radius:50%;background:rgba(240,210,74,.85);color:#241d0c;font-size:26px;display:flex;align-items:center;justify-content:center;border:3px solid #fff8e0;box-shadow:0 4px 12px rgba(0,0,0,.4);touch-action:none}
+#pads b.on{background:#fff}
 </style>
 <script src="2-babylon.js"></script>
 <script src="5-loaders.js"></script>
@@ -730,7 +736,7 @@ window.TK = window.TK || {};
     if(bar){ if(p>=70){ bar.style.animation='none'; } bar.style.width=p+'%'; }
     if(pct) pct.textContent=Math.round(p)+'%';
     if(t&&txt) txt.textContent=t;
-    if(p>=100){ setTimeout(function(){ var o=document.getElementById('bootOverlay'); if(o) o.style.display='none'; },400); }
+    if(p>=100){ setTimeout(function(){ var o=document.getElementById('bootOverlay'); if(o) o.style.display='none'; var h=document.getElementById('hud'), pd=document.getElementById('pads'); if(h) h.style.display='block'; if(pd) pd.style.display='flex'; },400); }
   };
   window.onerror=function(m,src,l,c){ showErr('خطأ: '+m+' @'+(src||'').split('/').pop()+':'+l); };
   window.addEventListener('unhandledrejection',function(e){ showErr('وعد فشل: '+(e.reason&&e.reason.message?e.reason.message:e.reason)); });
@@ -749,6 +755,8 @@ window.TK = window.TK || {};
 </script>
 
 <canvas id="c"></canvas>
+<div id="hud">٠ كم/س</div>
+<div id="pads"><div class="g"><b id="L">◀</b></div><div class="g"><b id="R">▶</b></div><div class="g"><b id="B">⏹</b><b id="F">▲</b></div></div>
 <script>
 BABYLON.DracoCompression.Configuration.decoder = { wasmUrl: "1-draco_wasm_wrapper.js", wasmBinaryUrl: "2-draco_decoder.wasm", fallbackUrl: "3-draco_decoder.js" };
 const canvas = document.getElementById('c');
@@ -1403,6 +1411,156 @@ function mergeModelParts(root) {
   });
 }
 
+/* ===== التوك توك: عربية اللاعب + سواقة + كاميرا خلفها ===== */
+(function () {
+  const START = { x: -60, z: 0, heading: Math.PI / 2 };
+
+  const tuk = new BABYLON.TransformNode('tukRoot', scene);
+  tuk.position.set(START.x, 0, START.z);
+  tuk.rotation.y = START.heading;
+
+  /* العربية الاحتياطية — بتظهر فورًا، والموديل الحقيقي بيستبدلها لما يوصل */
+  (function fallbackTuk() {
+    const gm = new BABYLON.StandardMaterial('tkG', scene);
+    gm.diffuseColor = BABYLON.Color3.FromHexString('#1f7a35');
+    gm.specularColor = new BABYLON.Color3(0.08, 0.08, 0.08);
+    const ym = new BABYLON.StandardMaterial('tkY', scene);
+    ym.diffuseColor = BABYLON.Color3.FromHexString('#f0c419');
+    ym.specularColor = new BABYLON.Color3(0.08, 0.08, 0.08);
+    const dm = new BABYLON.StandardMaterial('tkD', scene);
+    dm.diffuseColor = BABYLON.Color3.FromHexString('#22242a');
+    dm.specularColor = new BABYLON.Color3(0.05, 0.05, 0.05);
+    const parts = [];
+    function bx(m, w, h, d, x, y, z) {
+      const b = BABYLON.MeshBuilder.CreateBox('tukb', { width: w, height: h, depth: d }, scene);
+      b.position.set(x, y, z); b.material = m; parts.push(b); return b;
+    }
+    bx(gm, 1.5, 0.9, 2.2, 0, 0.85, 0);
+    bx(gm, 1.42, 0.5, 1.0, 0, 1.45, -0.35);
+    bx(ym, 1.5, 0.14, 1.7, 0, 1.98, 0.12);
+    bx(ym, 0.12, 0.6, 0.12, 0.62, 1.62, -0.75);
+    bx(ym, 0.12, 0.6, 0.12, -0.62, 1.62, -0.75);
+    bx(dm, 1.4, 0.55, 0.08, 0, 1.45, 0.28);
+    bx(dm, 0.16, 0.16, 0.5, 0, 1.72, 0.62);
+    bx(ym, 0.5, 0.34, 0.1, 0, 0.78, 1.16);
+    const body = BABYLON.Mesh.MergeMeshes(parts, true, true, undefined, false, true);
+    if (body) { body.parent = tuk; body.isPickable = false; body.name = 'tukFallback'; }
+    const wm = BABYLON.MeshBuilder.CreateCylinder('tukwh', { diameter: 0.66, height: 0.26, tessellation: 12 }, scene);
+    wm.rotation.z = Math.PI / 2; wm.material = dm; wm.parent = tuk; wm.position.set(0, 0.34, 0.95); wm.isPickable = false;
+    const wl = BABYLON.MeshBuilder.CreateCylinder('tukwl', { diameter: 0.7, height: 0.26, tessellation: 12 }, scene);
+    wl.rotation.z = Math.PI / 2; wl.material = dm; wl.parent = tuk; wl.position.set(0.72, 0.36, -0.72); wl.isPickable = false;
+    const wr = wl.clone('tukwr'); wr.parent = tuk; wr.position.x = -0.72; wr.isPickable = false;
+  })();
+
+  /* ظل بسيط تحت العربية (خريطة ظل المدينة متجمّدة) */
+  (function blob() {
+    const t = new BABYLON.DynamicTexture('tukSh', { width: 128, height: 128 }, scene, false);
+    const c = t.getContext();
+    const g = c.createRadialGradient(64, 64, 4, 64, 64, 62);
+    g.addColorStop(0, 'rgba(0,0,0,0.55)');
+    g.addColorStop(0.65, 'rgba(0,0,0,0.28)');
+    g.addColorStop(1, 'rgba(0,0,0,0)');
+    c.fillStyle = g; c.fillRect(0, 0, 128, 128); t.update(false);
+    t.hasAlpha = true;
+    const m = new BABYLON.StandardMaterial('tukShM', scene);
+    m.diffuseTexture = t; m.diffuseTexture.hasAlpha = true;
+    m.useAlphaFromDiffuseTexture = true;
+    m.disableLighting = true;
+    m.emissiveColor = new BABYLON.Color3(0, 0, 0);
+    m.specularColor = new BABYLON.Color3(0, 0, 0);
+    m.backFaceCulling = false;
+    const p = BABYLON.MeshBuilder.CreateGround('tukShG', { width: 3.2, height: 4.4 }, scene);
+    p.material = m; p.isPickable = false; p.position.y = 0.025; p.name = 'tukBlob';
+    window.TUK_BLOB = p;
+  })();
+
+  /* الموديل الحقيقي (11-d32-tuk.glb) بعد أول رسم — مش بيعطّل حاجة */
+  let modelLoaded = false;
+  function loadModel() {
+    if (modelLoaded) return;
+    modelLoaded = true;
+    BABYLON.SceneLoader.ImportMesh('', '11-d32-tuk.glb', '', scene, function (meshes) {
+      if (!meshes || !meshes.length) return;
+      const root = meshes[0];
+      const bb = root.getHierarchyBoundingVectors(true);
+      const h = bb.max.y - bb.min.y;
+      const k = h > 0.01 ? (1.9 / h) : 1;
+      root.scaling.set(k, k, k);
+      root.position.set(0, -bb.min.y * k, 0);
+      root.parent = tuk;
+      root.getChildMeshes().forEach(function (m) {
+        m.isPickable = false; m.receiveShadows = true;
+        if (m.material) m.material.specularColor = new BABYLON.Color3(0.05, 0.05, 0.05);
+      });
+      tuk.getChildMeshes().forEach(function (m) {
+        if (m.name && (m.name.indexOf('tukb') === 0 || m.name === 'tukFallback' || m.name.indexOf('tukw') === 0)) m.setEnabled(false);
+      });
+      window.TUK_MODEL = true;
+      if (window.console) console.log('TUKTUK model loaded');
+    }, function () {});
+  }
+  setTimeout(loadModel, 900);
+
+  /* تحكم: كيبورد + لمس */
+  const keys = {};
+  window.addEventListener('keydown', function (e) { keys[e.key] = true; });
+  window.addEventListener('keyup', function (e) { keys[e.key] = false; });
+  const touch = { f: 0, b: 0, l: 0, r: 0 };
+  function bindPad(id, prop) {
+    const el = document.getElementById(id);
+    if (!el) return;
+    const on = function (e) { e.preventDefault(); touch[prop] = 1; el.classList.add('on'); };
+    const off = function (e) { e.preventDefault(); touch[prop] = 0; el.classList.remove('on'); };
+    el.addEventListener('pointerdown', on);
+    el.addEventListener('pointerup', off);
+    el.addEventListener('pointercancel', off);
+    el.addEventListener('pointerleave', off);
+    el.addEventListener('touchstart', on, { passive: false });
+    el.addEventListener('touchend', off, { passive: false });
+  }
+  bindPad('F', 'f'); bindPad('B', 'b'); bindPad('L', 'l'); bindPad('R', 'r');
+
+  const st = { speed: 0, heading: START.heading, roll: 0 };
+
+  function step(dt) {
+    const gas = (keys['ArrowUp'] || keys['w'] || keys['W'] || touch.f) ? 1 : 0;
+    const brk = (keys['ArrowDown'] || keys['s'] || keys['S'] || touch.b) ? 1 : 0;
+    const left = (keys['ArrowLeft'] || keys['a'] || keys['A'] || touch.l) ? 1 : 0;
+    const right = (keys['ArrowRight'] || keys['d'] || keys['D'] || touch.r) ? 1 : 0;
+    const acc = 6.5, maxS = 17;
+    if (gas) st.speed += acc * dt;
+    else if (brk) st.speed -= acc * 1.6 * dt;
+    else st.speed -= 2.2 * dt * (st.speed > 0 ? 1 : -1) * 0.6;
+    st.speed = Math.max(-4, Math.min(maxS, st.speed));
+    const steer = (left - right);
+    st.heading += steer * dt * 1.5 * Math.min(1, Math.abs(st.speed) / 6) * (st.speed >= 0 ? 1 : -1);
+    tuk.position.x += Math.sin(st.heading) * st.speed * dt;
+    tuk.position.z += Math.cos(st.heading) * st.speed * dt;
+    tuk.rotation.y = st.heading;
+    st.roll += ((-steer * 0.07 * Math.min(1, Math.abs(st.speed) / 9)) - st.roll) * Math.min(1, dt * 6);
+    tuk.rotation.z = st.roll;
+    const now = performance.now();
+    tuk.position.y = Math.sin(now * 0.028) * 0.012 * Math.min(1, Math.abs(st.speed) / 8);
+    const blob = window.TUK_BLOB;
+    if (blob) { blob.position.x = tuk.position.x; blob.position.z = tuk.position.z; blob.rotation.y = st.heading; }
+    const hud = document.getElementById('hud');
+    if (hud) hud.textContent = Math.round(Math.abs(st.speed) * 3.6) + ' كم/س';
+    const dist = 7.0, hgt = 3.1;
+    const cx = tuk.position.x - Math.sin(st.heading) * dist;
+    const cz = tuk.position.z - Math.cos(st.heading) * dist;
+    const k = Math.min(1, dt * 5);
+    camera.position.x += (cx - camera.position.x) * k;
+    camera.position.z += (cz - camera.position.z) * k;
+    camera.position.y += (hgt - camera.position.y) * k;
+    camera.setTarget(new BABYLON.Vector3(tuk.position.x, tuk.position.y + 2.1, tuk.position.z));
+  }
+
+  camera.position.set(START.x - Math.sin(START.heading) * 7.0, 3.1, START.z - Math.cos(START.heading) * 7.0);
+  camera.setTarget(new BABYLON.Vector3(START.x, 2.1, START.z));
+
+  window.TUK = { node: tuk, state: st, touch: touch, step: step, start: START };
+})();
+
 /* ===== تحميل البنزينات ===== */
 (function gasStations() {
   const zRow = MAIN_W / 2 + 3.4 + 6;
@@ -1536,7 +1694,7 @@ function mergeModelParts(root) {
     }, idx>=3 ? 7000 : 300);
   });
 })();
-setTimeout(function () { window.READY = true; if (window.__boot) window.__boot(100,'خلصنا'); }, 600);
+setTimeout(function () { window.READY = true; window.TK_READY_MS = Math.round(performance.now()); if (window.__boot) window.__boot(100,'خلصنا'); }, 600);
 
 /* ===== حلقة الرسم ===== */
 window.SCENE = scene;
@@ -1557,10 +1715,11 @@ engine.runRenderLoop(function () {
   }
   if (window.traffic) window.traffic.update(dt);
   if (window.life) window.life.update(dt);
+  if (window.TUK) window.TUK.step(dt);
   scene.render();
 });
 window.addEventListener('resize', function () { engine.resize(); });
 
 </script>
 </body>
-      </html>
+</html>
