@@ -1020,6 +1020,7 @@ window.CITY_ADD = (function () {
 const GRID_Z = [-480, -240, 0, 240, 480];   // شوارع طولية (محور X) عرض ١٨م
 const GRID_X = [-480, -240, 0, 240, 480];   // شوارع عرضية (محور Z) عرض ١٢م
 const MAIN_W = 18, CROSS_W = 12, HALF = 600;
+const SEA_Z = -26;   // حرف البحر: كل حاجة جنوب الخط ده مية
 
 /* أرضية رملية */
 const sandTex = new BABYLON.DynamicTexture('sand', { width: 128, height: 128 }, scene, false);
@@ -1037,7 +1038,8 @@ const sandMat = new BABYLON.StandardMaterial('sandM', scene);
 sandMat.diffuseTexture = sandTex;
 sandMat.diffuseColor = new BABYLON.Color3(1, 1, 1);
 sandMat.specularColor = new BABYLON.Color3(0.04, 0.04, 0.04);
-const ground = BABYLON.MeshBuilder.CreateGround('g', { width: 1500, height: 1500 }, scene);
+const ground = BABYLON.MeshBuilder.CreateGround('g', { width: 1500, height: 776 }, scene);
+ground.position.z = (750 + SEA_Z) / 2;   // الأرض بتخلص عند حرف البحر
 ground.material = sandMat; ground.receiveShadows = true; ground.position.y = -0.08; ground.isPickable = false;
 
 /* خامات الأسفلت والرصيف */
@@ -1125,12 +1127,15 @@ for (const z of GRID_Z) {
   }
 }
 for (const x of GRID_X) {
-  strip(x, 0, CROSS_W, HALF * 2, asphaltMat(CROSS_W, HALF * 2), 0.016);
+  strip(x, (SEA_Z + HALF) / 2, CROSS_W, HALF - SEA_Z, asphaltMat(CROSS_W, HALF - SEA_Z), 0.016);
   const walk = 3.0, wx = CROSS_W / 2 + walk / 2;
   const segs = segmentsBetween(GRID_Z, MAIN_W / 2);
   for (const seg of segs) {
-    const s0 = seg[0], s1 = seg[1];
+    let s0 = seg[0], s1 = seg[1];
+    if (s1 < SEA_Z) continue;          // الرصيف مابيدخلش البحر
+    if (s0 < SEA_Z) s0 = SEA_Z;
     const len = s1 - s0, mid = (s0 + s1) / 2;
+    if (len < 2) continue;
     strip(x + wx, mid, walk, len, walkMat(walk, len), 0.022);
     strip(x - wx, mid, walk, len, walkMat(walk, len), 0.022);
     curbRun(x + CROSS_W / 2 + 0.12, mid, len, false);
@@ -1215,19 +1220,18 @@ function detailRow(zSide, xFrom, xTo) {
 detailRow(1, -DETAIL_X, DETAIL_X);
 
 /* ===== الكورنيش: بحر على جهة، مدينة على الجهة التانية ===== */
-const SEA_Z = -26;
 (function corniche() {
   const G = window.GEO;
   // سطح المية عند منسوب الأسفلت بالظبط، فبيغطي أي طريق داخل ناحية البحر
-  G.box(M.water, 2400, 2.0, 900, 0, -0.97, SEA_Z - 450);
+  G.box(M.water, 2400, 2.6, 900, 0, -2.3, SEA_Z - 450);   // السطح عند -1.0
   // حيطة الكورنيش
-  G.box(M.stone, 2400, 1.1, 1.0, 0, 0.55, SEA_Z + 0.5);
+  G.box(M.stone, 2400, 2.6, 1.2, 0, 0.1, SEA_Z + 0.6);
   // ممشى الكورنيش
   G.box(M.pave, 2400, 0.12, 17, 0, 0.06, SEA_Z + 9.5);
   // سور حديد على حرف المية
-  for (let x = -1200; x < 1200; x += 3) G.box(M.iron, 0.06, 1.0, 0.06, x, 1.6, SEA_Z + 1.0);
-  G.box(M.iron, 2400, 0.07, 0.07, 0, 2.1, SEA_Z + 1.0);
-  G.box(M.iron, 2400, 0.05, 0.05, 0, 1.6, SEA_Z + 1.0);
+  for (let x = -1200; x < 1200; x += 3) G.box(M.iron, 0.06, 1.0, 0.06, x, 1.9, SEA_Z + 1.0);
+  G.box(M.iron, 2400, 0.07, 0.07, 0, 2.42, SEA_Z + 1.0);
+  G.box(M.iron, 2400, 0.05, 0.05, 0, 1.92, SEA_Z + 1.0);
 })();
 
 /* ===== صفوف العمارات على طول كل الشوارع (من غير ما تسد التقاطعات) ===== */
@@ -1586,7 +1590,7 @@ function mergeModelParts(root) {
   const st = { speed: 0, heading: START.heading, roll: 0 };
 
   /* كاميرا: يوسع ويطلع، وسحب بالإصبع بيلفّها حوالين العربية (يقدر يشوف وشها) */
-  const cam = { yaw: 0, pitch: 0, dist: 9.5, hgt: 5.0 };
+  const cam = { yaw: 0, pitch: 0, dist: 13.5, hgt: 6.8 };
   let drag = null;
   const cv = document.getElementById('c');
   if (cv) {
@@ -1692,12 +1696,13 @@ function mergeModelParts(root) {
     camera.position.x += (cx - camera.position.x) * k;
     camera.position.z += (cz - camera.position.z) * k;
     camera.position.y += (hgt - camera.position.y) * k;
-    camera.setTarget(new BABYLON.Vector3(tuk.position.x, tuk.position.y + 1.8, tuk.position.z));
+    // بنبص قدام العربية مش عليها، عشان الشارع والبحر يبانوا
+    camera.setTarget(new BABYLON.Vector3(tuk.position.x + Math.sin(a) * 7.0, tuk.position.y + 2.4, tuk.position.z + Math.cos(a) * 7.0));
     drawMap();
   }
 
-  camera.position.set(START.x - Math.sin(START.heading) * 9.5, 5.0, START.z - Math.cos(START.heading) * 9.5);
-  camera.setTarget(new BABYLON.Vector3(START.x, 1.8, START.z));
+  camera.position.set(START.x - Math.sin(START.heading) * 13.5, 6.8, START.z - Math.cos(START.heading) * 13.5);
+  camera.setTarget(new BABYLON.Vector3(START.x + Math.sin(START.heading) * 7.0, 2.4, START.z + Math.cos(START.heading) * 7.0));
 
   /* ===== كاسيت: بيحمّل الأغنية أول ما يتداس عليه بس ===== */
   const cass = document.getElementById('cass');
