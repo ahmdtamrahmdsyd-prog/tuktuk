@@ -2017,11 +2017,13 @@ function mergeModelParts(root) {
 
 /* ===== جوامع (موديلات CC0 من Mint) ===== */
 (function mosques() {
+  // علامات المدينة على الكورنيش: جوامع ومأذنة على الممشى، ظاهرة من الطريق
+  const PROM_Z = SEA_Z + 11;   // نص الممشى بين الطريق والبحر
   const list = [
-    ['6-d27-domed-stone-mosque.glb', -74, -32, 15, Math.PI * 0.5],
-    ['7-d28-low-poly-mosque.glb', 168, 34, 12, Math.PI],
-    ['6-d27-domed-stone-mosque.glb', -300, 250, 14, Math.PI * 1.5],
-    ['8-d29-stone-minaret-tower.glb', 96, -140, 20, 0]
+    ['6-d27-domed-stone-mosque.glb', 58, PROM_Z, 15, Math.PI],       // الجامع الكبير عند الكوبري
+    ['8-d29-stone-minaret-tower.glb', 74, PROM_Z, 22, 0],            // المأذنة جنبه
+    ['7-d28-low-poly-mosque.glb', -186, PROM_Z, 13, Math.PI],
+    ['6-d27-domed-stone-mosque.glb', -322, PROM_Z, 16, Math.PI]
   ];
   let pending = list.length;
   function ready() { pending--; }
@@ -2042,9 +2044,14 @@ function mergeModelParts(root) {
         if (m.material) { m.material.specularColor = new BABYLON.Color3(0.04, 0.04, 0.04); }
       });
       root.getChildMeshes().forEach(function (m) { if (sg) sg.addShadowCaster(m); });
+      // صندوق تصادم حوالين العلامة
+      if (window.CITY_ADD) {
+        const bw = (bb.max.x - bb.min.x) * k * 0.8, bd = (bb.max.z - bb.min.z) * k * 0.8;
+        window.CITY_ADD(it[1], it[2], Math.max(4, bw), Math.max(4, bd), 0);
+      }
       ready();
     }, function () { ready(); });
-    }, idx>=3 ? 7000 : 300);
+    }, 300);
   });
 })();
 /* أول إطار مالوش لازمة قبل ما العربية تكون موجودة */
@@ -2089,4 +2096,4 @@ if (window.visualViewport) window.visualViewport.addEventListener('resize', func
 
 </script>
 </body>
-                     </html>
+                                   </html>
