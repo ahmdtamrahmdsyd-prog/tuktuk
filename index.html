@@ -321,11 +321,52 @@ window.TK = window.TK || {};
   }
 
   /* خامة بدن المبنى: واحدة لكل لون من ألوان المدينة بدل واحدة لكل مبنى */
+  // تكستشر حيطة واحد مشترك (محارة + بقع + أثار مية + وسخ تحت) وبيتلوّن بلون المبنى
+  let WALL_TEX = null;
+  function wallTex(scene) {
+    if (WALL_TEX) return WALL_TEX;
+    const S = 256;
+    const t = new BABYLON.DynamicTexture('wallT', { width: S, height: S }, scene, false);
+    const c = t.getContext();
+    c.fillStyle = '#ffffff'; c.fillRect(0, 0, S, S);
+    // بقع محارة فاتحة وغامقة
+    for (let i = 0; i < 26; i++) {
+      const x = Math.random() * S, y = Math.random() * S, r = 8 + Math.random() * 26;
+      const g = c.createRadialGradient(x, y, 0, x, y, r);
+      const dark = Math.random() < 0.5;
+      g.addColorStop(0, dark ? 'rgba(112,100,84,0.34)' : 'rgba(255,255,255,0.62)');
+      g.addColorStop(1, 'rgba(255,255,255,0)');
+      c.fillStyle = g; c.beginPath(); c.arc(x, y, r, 0, 6.283); c.fill();
+    }
+    // أثار مية نازلة من فوق
+    for (let i = 0; i < 30; i++) {
+      const x = Math.random() * S, w = 1 + Math.random() * 3, h = 30 + Math.random() * 150;
+      const g = c.createLinearGradient(0, 0, 0, h);
+      g.addColorStop(0, 'rgba(78,72,60,0.40)'); g.addColorStop(1, 'rgba(78,72,60,0)');
+      c.fillStyle = g; c.fillRect(x, 0, w, h);
+    }
+    // رشّة حبيبات
+    for (let i = 0; i < 2600; i++) {
+      c.fillStyle = Math.random() < 0.5 ? 'rgba(0,0,0,0.10)' : 'rgba(255,255,255,0.10)';
+      c.fillRect(Math.random() * S, Math.random() * S, 1, 1);
+    }
+    // وسخ وتراب في الجزء السفلي
+    const g2 = c.createLinearGradient(0, S * 0.62, 0, S);
+    g2.addColorStop(0, 'rgba(80,68,50,0)'); g2.addColorStop(1, 'rgba(80,68,50,0.58)');
+    c.fillStyle = g2; c.fillRect(0, S * 0.62, S, S * 0.38);
+    t.update(false);
+    t.wrapU = BABYLON.Texture.WRAP_ADDRESSMODE;
+    t.wrapV = BABYLON.Texture.WRAP_ADDRESSMODE;
+    t.uScale = 2.5; t.vScale = 4.0;
+    WALL_TEX = t;
+    return t;
+  }
   const BODY_MATS = {};
   function bodyMatFor(scene, hex) {
     let m = BODY_MATS[hex];
     if (!m) {
       m = new BABYLON.StandardMaterial('pm' + hex.replace('#', ''), scene);
+      m.diffuseTexture = wallTex(scene);
       m.diffuseColor = BABYLON.Color3.FromHexString(hex);
       m.specularColor = new BABYLON.Color3(0.05, 0.05, 0.05);
       m.ambientColor = new BABYLON.Color3(0, 0, 0);
@@ -833,17 +874,17 @@ sky.material = skyMat; sky.isPickable = false;
 
 /* إضاءة */
 const hemi = new BABYLON.HemisphericLight('hemi', new BABYLON.Vector3(0.1, 1, -0.2), scene);
-hemi.intensity = 1.05;
+hemi.intensity = 0.72;
 hemi.diffuse = new BABYLON.Color3(0.86, 0.90, 0.97);
-hemi.groundColor = new BABYLON.Color3(0.56, 0.56, 0.52);
-const sun = new BABYLON.DirectionalLight('sun', new BABYLON.Vector3(0.30, -0.86, -0.36), scene);
-sun.intensity = 1.15;
-sun.diffuse = new BABYLON.Color3(1.0, 0.97, 0.92);
-sun.position = new BABYLON.Vector3(-60, 120, 60);
-const sg = new BABYLON.ShadowGenerator(1024, sun);
+hemi.groundColor = new BABYLON.Color3(0.44, 0.40, 0.33);
+const sun = new BABYLON.DirectionalLight('sun', new BABYLON.Vector3(0.52, -0.68, -0.44), scene);
+sun.intensity = 1.85;
+sun.diffuse = new BABYLON.Color3(1.0, 0.94, 0.84);
+sun.position = new BABYLON.Vector3(-150, 150, 130);
+const sg = new BABYLON.ShadowGenerator(2048, sun);
 sg.useBlurExponentialShadowMap = true;
-sg.blurKernel = 32;
-sg.darkness = 0.30;
+sg.blurKernel = 48;
+sg.darkness = 0.42;
 
 /* أدوات */
 const rnd = (function (seed) { let s = seed >>> 0; return function () { s = (s * 1664525 + 1013904223) >>> 0; return s / 4294967296; }; })(777);
@@ -2319,4 +2360,4 @@ if (window.visualViewport) window.visualViewport.addEventListener('resize', func
 
 </script>
 </body>
-                                   </html>
+ </html>
