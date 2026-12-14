@@ -1577,7 +1577,8 @@ function palm(x, z) {
 /* لوحة إعلان كبيرة */
 (function billboard() {
   const G = window.GEO;
-  const x = 62, z = 11.2;
+  // اللوحة على الممشى قصاد البحر، بعيدة عن واجهات العمارات
+  const x = -42, z = -13.5;
   for (const s of [-2.6, 2.6]) {
     G.cyl(M.pole, 0.24, 7.5, 6, x + s, 3.75, z);
   }
@@ -2003,14 +2004,14 @@ function mergeModelParts(root) {
       }, 2500);
       // بلاطة التزويد الخضرا قدام البنزينة
       const pad = BABYLON.MeshBuilder.CreateGround('fuelpad', { width: 6, height: 6 }, scene);
-      pad.position.set(px, 0.03, g.side * 6.0);
+      pad.position.set(px, 0.03, g.side * 13.0);   // جوّه ساحة البنزينة، مش على الأسفلت
       const pm = new BABYLON.StandardMaterial('fuelpadM', scene);
       pm.diffuseColor = new BABYLON.Color3(0.20, 0.44, 0.26);
       pm.emissiveColor = new BABYLON.Color3(0.02, 0.07, 0.03);
       pm.specularColor = new BABYLON.Color3(0.04, 0.04, 0.04);
       pad.material = pm; pad.isPickable = false;
       window.GAS_PADS = window.GAS_PADS || [];
-      window.GAS_PADS.push({ x: px, z: g.side * 6.0, w: 6, d: 6 });
+      window.GAS_PADS.push({ x: px, z: g.side * 13.0, w: 6, d: 6 });
     }, function () {});
   }
 })();
