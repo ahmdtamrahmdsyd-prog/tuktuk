@@ -1321,16 +1321,19 @@ if (dashBoxes.length) { const m1 = BABYLON.Mesh.MergeMeshes(dashBoxes, true, tru
 if (stopBoxes.length) { const m2 = BABYLON.Mesh.MergeMeshes(stopBoxes, true, true, undefined, false, false); if (m2) { m2.isPickable = false; } }
 
 /* ===== عمارات LOD: بوكس بتكستشر شبابيك، مدمج كله في ٨ meshes ===== */
-const TINTS = ['#e8d7b4', '#dcc49a', '#c9d6dc', '#e0cdb0', '#cfd8c6', '#eccdb6', '#c6cdd4', '#e2c894',
-  '#d9c2a4', '#bcc9c2', '#e6dcc8', '#cdb9a6', '#c2ccd8', '#e0d2b0', '#d4c0a8', '#c8d2c4'];
+// ألوان إسكندرانية دافية: طوب وتراكوتا وأوكر ورمل محروق، مش بيج باهت
+const TINTS = ['#c98f5e', '#b9713f', '#d9a86a', '#c2a071', '#a85f3c', '#d4b483', '#b8875a', '#c9a06a',
+  '#ad6b47', '#d8b98c', '#bf7a4e', '#cba972', '#a9663f', '#d2a978', '#b98b60', '#c47a4a'];
 const winTex = new BABYLON.DynamicTexture('wint', { width: 256, height: 256 }, scene, false);
 {
   const c = winTex.getContext();
   c.fillStyle = '#ffffff'; c.fillRect(0, 0, 256, 256);
-  c.fillStyle = 'rgba(28,32,38,0.80)';
-  for (let y = 16; y < 250; y += 44) for (let x = 14; x < 246; x += 42) c.fillRect(x, y, 20, 28);
-  c.fillStyle = 'rgba(255,255,255,0.35)';
-  for (let y = 16; y < 250; y += 44) for (let x = 14; x < 246; x += 42) c.fillRect(x, y + 28, 20, 4);
+  for (let y = 16; y < 250; y += 44) for (let x = 14; x < 246; x += 42) {
+    c.fillStyle = 'rgba(120,105,90,0.55)'; c.fillRect(x - 3, y - 3, 26, 34);   // حلوق الشباك
+    c.fillStyle = 'rgba(16,20,26,0.92)'; c.fillRect(x, y, 20, 28);             // الزجاج
+    c.fillStyle = 'rgba(255,255,255,0.28)'; c.fillRect(x, y, 20, 7);           // انعكاس
+    c.fillStyle = 'rgba(240,235,225,0.85)'; c.fillRect(x - 4, y + 31, 28, 5);  // الحلقة (سيل)
+  }
   winTex.update(false);
 }
 const lodMats = TINTS.map(function (hex, i) {
@@ -1352,6 +1355,47 @@ function lodBuilding(x, z, w, d, h, rotY, ti) {
   G.box(M.shopLit, w - 0.6, 2.5, 0.18, 0, 1.35, d / 2 + 0.1);
   G.box(M.iron, w - 0.6, 0.18, 0.24, 0, 2.62, d / 2 + 0.1);
   G.box(M.awnCols[ti % M.awnCols.length], w - 0.8, 0.09, 1.1, 0, 2.85, d / 2 + 0.62);
+
+  /* ===== تفاصيل تخلي العمارة عمارة مش مكعب ===== */
+  const hv = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
+  const near = Math.abs(x) < 340;          // اللي قصاد اللاعب بس بياخد التفاصيل
+  const fh = 3.3;                          // ارتفاع الدور
+  const floors = Math.max(2, Math.floor(h / fh));
+  // حواف السطح (بارابيت) — بيكسر خط السقف المستقيم
+  const pw = 0.22, ph = 0.55;
+  G.box(M.trim, w + 0.3, ph, pw, 0, h + ph / 2, d / 2 + 0.02);
+  G.box(M.trim, w + 0.3, ph, pw, 0, h + ph / 2, -d / 2 - 0.02);
+  G.box(M.trim, pw, ph, d + 0.3, w / 2 + 0.02, h + ph / 2, 0);
+  G.box(M.trim, pw, ph, d + 0.3, -w / 2 - 0.02, h + ph / 2, 0);
+  if (near) {
+    // بيت السلّم + خزان مية + طبق دش + هوائي
+    if (hv > 0.35) G.box(M.trim, 2.4, 1.7, 2.2, (hv - 0.5) * w * 0.4, h + 0.85, -d * 0.15);
+    G.cyl(M.metal, 1.5, 1.5, 8, (hv - 0.5) * w * 0.5, h + 0.75, d * 0.18);
+    if (hv > 0.55) G.cyl(M.metal, 1.2, 1.3, 8, (hv - 0.3) * w * 0.5, h + 0.65, d * 0.18 + 1.6);
+    G.cyl(M.iron, 0.08, 2.6, 4, -w * 0.32, h + 1.3, -d * 0.25);
+    G.box(M.iron, 1.5, 0.05, 0.05, -w * 0.32, h + 2.4, -d * 0.25);
+    if (hv > 0.7) G.cyl(M.trim, 1.1, 0.12, 8, w * 0.28, h + 1.9, -d * 0.2);
+    // بلكونات بارزة على وش الشارع بحواجز حديد
+    const nb = Math.min(3, floors - 1);
+    for (let b = 0; b < nb; b++) {
+      const by = fh * (b + 1) + 0.45;
+      if (by > h - 0.8) break;
+      const bw = Math.min(3.2, w * 0.42);
+      const bx = ((b % 2) ? 1 : -1) * (w * 0.22);
+      G.box(M.trim, bw, 0.14, 1.0, bx, by, d / 2 + 0.5);          // بلاطة البلكونة
+      G.box(M.iron, bw, 0.06, 0.06, bx, by + 0.95, d / 2 + 0.98);  // الحاجز العلوي
+      for (let r = 0; r <= 6; r++) {                               // عمدان الحاجز
+        G.box(M.iron, 0.05, 0.95, 0.05, bx - bw / 2 + (bw * r / 6), by + 0.48, d / 2 + 0.98);
+      }
+      G.box(M.iron, 0.05, 0.95, 0.05, bx - bw / 2, by + 0.48, d / 2 + 0.5);
+      G.box(M.iron, 0.05, 0.95, 0.05, bx + bw / 2, by + 0.48, d / 2 + 0.5);
+    }
+    // شرايط الأدوار + كورنيش علوي
+    for (let f = 2; f < floors; f++) {
+      G.box(M.trim, w + 0.22, 0.12, 0.16, 0, fh * f, d / 2 + 0.06);
+    }
+    G.box(M.trim, w + 0.45, 0.3, 0.3, 0, h - 0.75, d / 2 + 0.1);
+  }
   G.pop();
 }
 
@@ -1660,12 +1704,14 @@ function palm(x, z) {
 /* لوحة إعلان كبيرة */
 (function billboard() {
   const G = window.GEO;
-  // اللوحة على الممشى قصاد البحر، بعيدة عن واجهات العمارات
+  // اللوحة على الممشى، وشها على الطريق
   const x = -42, z = -13.5;
   for (const s of [-2.6, 2.6]) {
     G.cyl(M.pole, 0.24, 7.5, 6, x + s, 3.75, z);
   }
-  G.box(M.billboard, 6.4, 3.2, 0.2, x, 7.2, z);
+  G.box(M.trim, 6.6, 3.4, 0.16, x, 7.2, z + 0.12);      // إطار
+  G.box(M.billboard, 6.2, 3.0, 0.1, x, 7.2, z + 0.24);  // وش اللوحة ناحية الشارع
+  G.box(M.metal, 6.2, 3.0, 0.1, x, 7.2, z + 0.02);      // ضهر
 })();
 
 /* صناديق زبالة */
@@ -2183,4 +2229,4 @@ if (window.visualViewport) window.visualViewport.addEventListener('resize', func
 
 </script>
 </body>
-  </html>
+                                   </html>
