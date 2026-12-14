@@ -1475,9 +1475,9 @@ function mergeModelParts(root) {
   })();
 
   /* الموديل الحقيقي (11-d32-tuk.glb) بعد أول رسم — مش بيعطّل حاجة */
-  // 32-tuk.glb هو الموديل اللي محمد اختاره (٦ أجزاء: بدن + مقود + ٣ عجل + زجاج).
-  // 11-d32-tuk.glb نسخة مصغّرة منه فيها ٤ أجزاء بس (ناقصة العجلتين الخلفيتين والكروم).
-  const TUK_FILE = '32-tuk.glb';
+  // 10-d31-rickshaw.glb هو الموديل اللي محمد اختاره (بودي أخضر + شريط أصفر + كابينة سودة + كراسي بني).
+  // 11-d32-tuk.glb و 32-tuk.glb عربيات تانية خالص.
+  const TUK_FILE = '10-d31-rickshaw.glb';
   const NOMODEL = /[?&]nomodel=1/.test(location.search);   // للاختبار: نشوف العربية الاحتياطية
   let modelLoaded = false;
   function loadModel() {
@@ -1491,7 +1491,11 @@ function mergeModelParts(root) {
       const k = h > 0.01 ? (1.9 / h) : 1;
       root.scaling.set(k, k, k);
       root.position.set(0, -bb.min.y * k, 0);
-      root.parent = tuk;
+      // الموديل بيبص على -z والسواقة على +z، فبنلفّه ١٨٠° جوه حامل
+      const holder = new BABYLON.TransformNode('tukModelHolder', scene);
+      holder.parent = tuk;
+      holder.rotation.y = Math.PI;
+      root.parent = holder;
       root.getChildMeshes().forEach(function (m) {
         m.isPickable = false; m.receiveShadows = true;
         if (m.material) m.material.specularColor = new BABYLON.Color3(0.05, 0.05, 0.05);
@@ -1560,18 +1564,18 @@ function mergeModelParts(root) {
     if (blob) { blob.position.x = tuk.position.x; blob.position.z = tuk.position.z; blob.rotation.y = st.heading; }
     const hud = document.getElementById('hud');
     if (hud) hud.textContent = Math.round(Math.abs(st.speed) * 3.6) + ' كم/س';
-    const dist = 7.0, hgt = 3.1;
+    const dist = 6.4, hgt = 2.9;
     const cx = tuk.position.x - Math.sin(st.heading) * dist;
     const cz = tuk.position.z - Math.cos(st.heading) * dist;
     const k = Math.min(1, dt * 5);
     camera.position.x += (cx - camera.position.x) * k;
     camera.position.z += (cz - camera.position.z) * k;
     camera.position.y += (hgt - camera.position.y) * k;
-    camera.setTarget(new BABYLON.Vector3(tuk.position.x, tuk.position.y + 2.1, tuk.position.z));
+    camera.setTarget(new BABYLON.Vector3(tuk.position.x, tuk.position.y + 1.5, tuk.position.z));
   }
 
-  camera.position.set(START.x - Math.sin(START.heading) * 7.0, 3.1, START.z - Math.cos(START.heading) * 7.0);
-  camera.setTarget(new BABYLON.Vector3(START.x, 2.1, START.z));
+  camera.position.set(START.x - Math.sin(START.heading) * 6.4, 2.9, START.z - Math.cos(START.heading) * 6.4);
+  camera.setTarget(new BABYLON.Vector3(START.x, 1.5, START.z));
 
   window.TUK = { node: tuk, state: st, touch: touch, step: step, start: START };
 })();
