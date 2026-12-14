@@ -1824,9 +1824,18 @@ function oldCar(x, z, colorMat, flip) {
 function palm(x, z) {
   const G = window.GEO;
   G.cyl(M.trunk, 0.45, 7, 8, x, 3.5, z);
-  for (let i = 0; i < 6; i++) {
-    const a = (i / 9) * Math.PI * 2;
-    G.box(M.palm, 2.6, 0.07, 0.5, x + Math.cos(a) * 1.2, 7.0 - Math.abs(Math.sin(a)) * 0.25, z + Math.sin(a) * 1.2, -0.28);
+  G.cyl(M.trunk, 0.75, 0.7, 8, x, 7.05, z);          // قلب النخلة
+  // سعف متموّج: كل سعفة ٣ قطع بتنزل لتحت وتضيق عند الطرف
+  const SEGS = [[1.20, 0.58, -0.12], [1.05, 0.50, -0.46], [0.85, 0.40, -0.88]];
+  for (let i = 0; i < 9; i++) {
+    const a = (i / 9) * Math.PI * 2 + 0.17;
+    let dist = 0, py = 7.15;
+    for (let s = 0; s < SEGS.length; s++) {
+      const len = SEGS[s][0], wid = SEGS[s][1], tilt = SEGS[s][2];
+      dist += len * Math.cos(tilt) * 0.94;
+      py -= len * Math.abs(Math.sin(tilt)) * 0.9;
+      G.box(M.palm, len, 0.07, wid, x + Math.cos(a) * (0.5 + dist), py, z + Math.sin(a) * (0.5 + dist), a, 0, tilt);
+    }
   }
 }
 /* النخل اتشال بطلب محمد */
@@ -1834,8 +1843,23 @@ function palm(x, z) {
 /* لوحة إعلان كبيرة */
 (function billboard() {
   const G = window.GEO;
-  // اللوحة على الممشى، وشها على الطريق
-  const x = -42, z = -13.5;
+  // لوحة إعلانات على الممشى، بعيدة عن نقطة البداية وبمقاس طبيعي
+  const x = -148, z = -19.5;
+  // وش اللوحة: بوستر متولّد بالكود بدل لون مسطح
+  if (M.billboard && !M.billboard.diffuseTexture) {
+    const t = new BABYLON.DynamicTexture('bbT', { width: 256, height: 128 }, scene, false);
+    const c = t.getContext();
+    c.fillStyle = '#12263a'; c.fillRect(0, 0, 256, 128);
+    c.fillStyle = '#e8b64c'; c.fillRect(10, 12, 236, 30);
+    c.fillStyle = '#f2ede2'; c.fillRect(10, 52, 150, 14);
+    c.fillStyle = '#c8452f'; c.fillRect(10, 74, 96, 40);
+    c.fillStyle = '#7fb2d9'; c.fillRect(118, 74, 128, 40);
+    for (let i = 0; i < 90; i++) { c.fillStyle = 'rgba(0,0,0,0.10)'; c.fillRect(Math.random() * 256, Math.random() * 128, 2, 2); }
+    t.update(false);
+    M.billboard.diffuseTexture = t;
+    M.billboard.emissiveTexture = t;
+    M.billboard.emissiveColor = new BABYLON.Color3(0.25, 0.25, 0.25);
+  }
   for (const s of [-2.6, 2.6]) {
     G.cyl(M.pole, 0.24, 7.5, 6, x + s, 3.75, z);
   }
@@ -2178,6 +2202,7 @@ function mergeModelParts(root) {
 (function gasStations() {
   const zRow = MAIN_W / 2 + 3.4 + 6;
   for (const g of GAS_SITES) {
+    if (g.side < 0) continue;   // مفيش بنزينة على الممشى ناحية البحر
     BABYLON.SceneLoader.ImportMesh('', g.file, '', scene, function (meshes) {
       if (!meshes || !meshes.length) return;
       const root = meshes[0];
