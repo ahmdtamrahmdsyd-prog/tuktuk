@@ -15,7 +15,8 @@
 <style>html,body{margin:0;overflow:hidden;background:#1a1410;height:100%;-webkit-user-select:none;user-select:none;touch-action:none}
 canvas{width:100vw;height:100vh;display:block;touch-action:none}@keyframes bootCrawl{from{width:5%}to{width:88%}}
 #hud{position:fixed;top:10px;right:10px;z-index:50;color:#f0d24a;font-weight:900;font-size:15px;font-family:Cairo,system-ui,sans-serif;background:rgba(20,17,14,.55);border:2px solid #f0d24a;border-radius:12px;padding:6px 12px;display:none}
-#pads{position:fixed;inset:auto 0 0 0;z-index:60;display:none;justify-content:space-between;padding:14px 16px 22px;font-family:Cairo,system-ui,sans-serif}
+#pads{position:fixed;inset:auto 0 0 0;z-index:60;display:none;justify-content:space-between;padding:14px 16px 22px;font-family:Cairo,system-ui,sans-serif;direction:ltr}
+#map{position:fixed;top:10px;left:10px;z-index:50;display:none;background:rgba(20,17,14,.55);border:2px solid #f0d24a;border-radius:10px;width:132px;height:132px}
 #pads .g{display:flex;gap:10px}
 #pads b{width:74px;height:74px;border-radius:50%;background:rgba(240,210,74,.85);color:#241d0c;font-size:26px;display:flex;align-items:center;justify-content:center;border:3px solid #fff8e0;box-shadow:0 4px 12px rgba(0,0,0,.4);touch-action:none}
 #pads b.on{background:#fff}
@@ -331,6 +332,7 @@ window.TK = window.TK || {};
     const G = window.GEO;
 
     const bodyMat = bodyMatFor(scene, o.tint || '#efe6d2');
+    window.CITY_ADD(cx, cz, W / 2, D / 2, rot);
     G.push(cx, 0, cz, rot);
     const zFront = D / 2;   // الواجهة على +z محليًا
 
@@ -736,7 +738,7 @@ window.TK = window.TK || {};
     if(bar){ if(p>=70){ bar.style.animation='none'; } bar.style.width=p+'%'; }
     if(pct) pct.textContent=Math.round(p)+'%';
     if(t&&txt) txt.textContent=t;
-    if(p>=100){ setTimeout(function(){ var o=document.getElementById('bootOverlay'); if(o) o.style.display='none'; var h=document.getElementById('hud'), pd=document.getElementById('pads'); if(h) h.style.display='block'; if(pd) pd.style.display='flex'; },400); }
+    if(p>=100){ setTimeout(function(){ var o=document.getElementById('bootOverlay'); if(o) o.style.display='none'; var h=document.getElementById('hud'), pd=document.getElementById('pads'), mp=document.getElementById('map'); if(h) h.style.display='block'; if(pd) pd.style.display='flex'; if(mp) mp.style.display='block'; },400); }
   };
   window.onerror=function(m,src,l,c){ showErr('خطأ: '+m+' @'+(src||'').split('/').pop()+':'+l); };
   window.addEventListener('unhandledrejection',function(e){ showErr('وعد فشل: '+(e.reason&&e.reason.message?e.reason.message:e.reason)); });
@@ -756,7 +758,8 @@ window.TK = window.TK || {};
 
 <canvas id="c"></canvas>
 <div id="hud">٠ كم/س</div>
-<div id="pads"><div class="g"><b id="L">◀</b></div><div class="g"><b id="R">▶</b></div><div class="g"><b id="B">⏹</b><b id="F">▲</b></div></div>
+<canvas id="map" width="132" height="132"></canvas>
+<div id="pads"><div class="g"><b id="L">◀</b><b id="R">▶</b></div><div class="g"><b id="B">⏹</b><b id="F">▲</b></div></div>
 <script>
 BABYLON.DracoCompression.Configuration.decoder = { wasmUrl: "1-draco_wasm_wrapper.js", wasmBinaryUrl: "2-draco_decoder.wasm", fallbackUrl: "3-draco_decoder.js" };
 const canvas = document.getElementById('c');
@@ -961,6 +964,40 @@ window.GEO = (function () {
 })();
 
 
+/* ===== تصادم مع العمارات: صندوق لكل مبنى + شبكة مكانية ===== */
+window.CITY_ADD = (function () {
+  const CELL = 40;
+  const grid = new Map();
+  window.CITY_BOXES = [];
+  function key(i, j) { return i + ':' + j; }
+  const add = function (cx, cz, hw, hd, rot) {
+    const c = Math.abs(Math.cos(rot || 0)), sn = Math.abs(Math.sin(rot || 0));
+    const hx = hw * c + hd * sn, hz = hw * sn + hd * c;
+    const b = { x: cx, z: cz, hx: hx, hz: hz };
+    window.CITY_BOXES.push(b);
+    const x0 = Math.floor((cx - hx) / CELL), x1 = Math.floor((cx + hx) / CELL);
+    const z0 = Math.floor((cz - hz) / CELL), z1 = Math.floor((cz + hz) / CELL);
+    for (let i = x0; i <= x1; i++) for (let j = z0; j <= z1; j++) {
+      const k = key(i, j);
+      let a = grid.get(k);
+      if (!a) { a = []; grid.set(k, a); }
+      a.push(b);
+    }
+  };
+  window.CITY_HIT = function (x, z, r) {
+    const out = [];
+    const i0 = Math.floor((x - r) / CELL), i1 = Math.floor((x + r) / CELL);
+    const j0 = Math.floor((z - r) / CELL), j1 = Math.floor((z + r) / CELL);
+    for (let i = i0; i <= i1; i++) for (let j = j0; j <= j1; j++) {
+      const a = grid.get(key(i, j));
+      if (!a) continue;
+      for (let n = 0; n < a.length; n++) if (out.indexOf(a[n]) < 0) out.push(a[n]);
+    }
+    return out;
+  };
+  return add;
+})();
+
 /* ===== شبكة المدينة: ٥ شوارع طولية + ٥ عرضية متصلة، ١٢٠٠ متر من حرف لحرف ===== */
 const GRID_Z = [-480, -240, 0, 240, 480];   // شوارع طولية (محور X) عرض ١٨م
 const GRID_X = [-480, -240, 0, 240, 480];   // شوارع عرضية (محور Z) عرض ١٢م
@@ -1116,6 +1153,7 @@ const lodMats = TINTS.map(function (hex, i) {
 });
 function lodBuilding(x, z, w, d, h, rotY, ti) {
   const G = window.GEO;
+  window.CITY_ADD(x, z, w / 2, d / 2, rotY);
   const u = Math.max(1, w / 3.4), v = Math.max(1, h / 3.3);
   G.push(x, 0, z, rotY);
   // بوكس بتكستشر شبابيك — نفس مقاسات UV الأصلية لكل وش
@@ -1541,6 +1579,50 @@ function mergeModelParts(root) {
 
   const st = { speed: 0, heading: START.heading, roll: 0 };
 
+  /* كاميرا: يوسع ويطلع، وسحب بالإصبع بيلفّها حوالين العربية (يقدر يشوف وشها) */
+  const cam = { yaw: 0, pitch: 0, dist: 9.5, hgt: 5.0 };
+  let drag = null;
+  const cv = document.getElementById('c');
+  if (cv) {
+    cv.addEventListener('pointerdown', function (e) { drag = { x: e.clientX, y: e.clientY }; });
+    cv.addEventListener('pointermove', function (e) {
+      if (!drag) return;
+      cam.yaw -= (e.clientX - drag.x) * 0.006;
+      cam.pitch = Math.max(-0.5, Math.min(0.9, cam.pitch + (e.clientY - drag.y) * 0.004));
+      drag.x = e.clientX; drag.y = e.clientY;
+    });
+    const endDrag = function () { drag = null; };
+    cv.addEventListener('pointerup', endDrag);
+    cv.addEventListener('pointercancel', endDrag);
+    cv.addEventListener('pointerleave', endDrag);
+  }
+
+  /* خريطة صغيرة: الشوارع + مكان العربية */
+  const mapCv = document.getElementById('map');
+  const mctx = mapCv ? mapCv.getContext('2d') : null;
+  const MAPR = 640;
+  function drawMap() {
+    if (!mctx) return;
+    const S = mapCv.width, k = S / (MAPR * 2);
+    mctx.clearRect(0, 0, S, S);
+    mctx.strokeStyle = '#6b6152'; mctx.lineWidth = 3;
+    for (let i = 0; i < GRID_Z.length; i++) {
+      const y = (GRID_Z[i] + MAPR) * k;
+      mctx.beginPath(); mctx.moveTo(0, y); mctx.lineTo(S, y); mctx.stroke();
+    }
+    for (let i = 0; i < GRID_X.length; i++) {
+      const x = (GRID_X[i] + MAPR) * k;
+      mctx.beginPath(); mctx.moveTo(x, 0); mctx.lineTo(x, S); mctx.stroke();
+    }
+    const px = (tuk.position.x + MAPR) * k, pz = (tuk.position.z + MAPR) * k;
+    mctx.strokeStyle = '#fff'; mctx.lineWidth = 2;
+    mctx.beginPath(); mctx.moveTo(px, pz);
+    mctx.lineTo(px + Math.sin(st.heading) * 9, pz + Math.cos(st.heading) * 9);
+    mctx.stroke();
+    mctx.fillStyle = '#f0d24a';
+    mctx.beginPath(); mctx.arc(px, pz, 3.5, 0, 7); mctx.fill();
+  }
+
   function step(dt) {
     const gas = (keys['ArrowUp'] || keys['w'] || keys['W'] || touch.f) ? 1 : 0;
     const brk = (keys['ArrowDown'] || keys['s'] || keys['S'] || touch.b) ? 1 : 0;
@@ -1555,6 +1637,23 @@ function mergeModelParts(root) {
     st.heading += steer * dt * 1.5 * Math.min(1, Math.abs(st.speed) / 6) * (st.speed >= 0 ? 1 : -1);
     tuk.position.x += Math.sin(st.heading) * st.speed * dt;
     tuk.position.z += Math.cos(st.heading) * st.speed * dt;
+    // تصادم: نلاقي أقرب عمارة ونطلع بره حدودها (بيوقف أو بيزحلق)
+    if (window.CITY_HIT) {
+      const R = 1.3;
+      const hits = window.CITY_HIT(tuk.position.x, tuk.position.z, R);
+      for (let i = 0; i < hits.length; i++) {
+        const b = hits[i];
+        const dx = tuk.position.x - b.x, dz = tuk.position.z - b.z;
+        const px = b.hx + R - Math.abs(dx);
+        const pz = b.hz + R - Math.abs(dz);
+        if (px > 0 && pz > 0) {
+          if (px < pz) tuk.position.x += (dx >= 0 ? px : -px);
+          else tuk.position.z += (dz >= 0 ? pz : -pz);
+          st.speed *= 0.3;      // ارتطام: العربية بتهدي
+          st.bump = 1;
+        }
+      }
+    }
     tuk.rotation.y = st.heading;
     st.roll += ((-steer * 0.07 * Math.min(1, Math.abs(st.speed) / 9)) - st.roll) * Math.min(1, dt * 6);
     tuk.rotation.z = st.roll;
@@ -1564,20 +1663,37 @@ function mergeModelParts(root) {
     if (blob) { blob.position.x = tuk.position.x; blob.position.z = tuk.position.z; blob.rotation.y = st.heading; }
     const hud = document.getElementById('hud');
     if (hud) hud.textContent = Math.round(Math.abs(st.speed) * 3.6) + ' كم/س';
-    const dist = 6.4, hgt = 2.9;
-    const cx = tuk.position.x - Math.sin(st.heading) * dist;
-    const cz = tuk.position.z - Math.cos(st.heading) * dist;
+    const a = st.heading + cam.yaw;
+    let dist = cam.dist + cam.pitch * 1.5;
+    // لو الكاميرا هتدخل جوه عمارة، نقرّبها لحد ما تبقى بره
+    if (window.CITY_HIT) {
+      for (let d = dist; d > 3.2; d -= 0.7) {
+        const tx2 = tuk.position.x - Math.sin(a) * d, tz2 = tuk.position.z - Math.cos(a) * d;
+        const hits = window.CITY_HIT(tx2, tz2, 0.8);
+        let blocked = false;
+        for (let i = 0; i < hits.length; i++) {
+          const b = hits[i];
+          if (Math.abs(tx2 - b.x) < b.hx + 0.8 && Math.abs(tz2 - b.z) < b.hz + 0.8) { blocked = true; break; }
+        }
+        if (!blocked) { dist = d; break; }
+        dist = d;
+      }
+    }
+    const hgt = cam.hgt + cam.pitch * 4.0;
+    const cx = tuk.position.x - Math.sin(a) * dist;
+    const cz = tuk.position.z - Math.cos(a) * dist;
     const k = Math.min(1, dt * 5);
     camera.position.x += (cx - camera.position.x) * k;
     camera.position.z += (cz - camera.position.z) * k;
     camera.position.y += (hgt - camera.position.y) * k;
-    camera.setTarget(new BABYLON.Vector3(tuk.position.x, tuk.position.y + 1.5, tuk.position.z));
+    camera.setTarget(new BABYLON.Vector3(tuk.position.x, tuk.position.y + 1.8, tuk.position.z));
+    drawMap();
   }
 
-  camera.position.set(START.x - Math.sin(START.heading) * 6.4, 2.9, START.z - Math.cos(START.heading) * 6.4);
-  camera.setTarget(new BABYLON.Vector3(START.x, 1.5, START.z));
+  camera.position.set(START.x - Math.sin(START.heading) * 9.5, 5.0, START.z - Math.cos(START.heading) * 9.5);
+  camera.setTarget(new BABYLON.Vector3(START.x, 1.8, START.z));
 
-  window.TUK = { node: tuk, state: st, touch: touch, step: step, start: START };
+  window.TUK = { node: tuk, state: st, touch: touch, step: step, start: START, cam: cam, map: drawMap };
 })();
 
 /* ===== تحميل البنزينات ===== */
@@ -1741,4 +1857,4 @@ window.addEventListener('resize', function () { engine.resize(); });
 
 </script>
 </body>
-                                   </html>
+</html>
