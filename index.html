@@ -1371,9 +1371,30 @@ function lodBuilding(x, z, w, d, h, rotY, ti) {
   G.boxLod(lodMats[ti], w, h, d, 0, h / 2, 0, { t: 0.02, z: [u, v], x: [Math.max(1, d / 3.4), v] });
   // إفريز + دكان في الدور الأرضي + مظلة
   G.box(M.trim, w + 0.5, 0.34, d + 0.5, 0, h - 0.17, 0);
-  G.box(M.shopLit, w - 0.6, 2.5, 0.18, 0, 1.35, d / 2 + 0.1);
-  G.box(M.iron, w - 0.6, 0.18, 0.24, 0, 2.62, d / 2 + 0.1);
-  G.box(M.awnCols[ti % M.awnCols.length], w - 0.8, 0.09, 1.1, 0, 2.85, d / 2 + 0.62);
+  // ===== الدور الأرضي: دكاكين بعمق وأبواب ولافتات بارزة =====
+  const shopW = 3.4;
+  const nShops = Math.max(1, Math.round(w / shopW));
+  const sw = w / nShops;
+  const awnM = M.awnCols[ti % M.awnCols.length];
+  for (let s2 = 0; s2 < nShops; s2++) {
+    const sx = -w / 2 + sw * (s2 + 0.5);
+    // فتحة الدكان: زجاج غاطس جوه الحيطة
+    G.box(M.shopLit, sw - 0.5, 2.1, 0.14, sx, 1.3, d / 2 - 0.02);
+    G.box(M.plastic2, sw - 0.9, 1.5, 0.08, sx, 1.05, d / 2 + 0.04);      // شباك العرض
+    G.box(M.iron, sw - 0.4, 0.12, 0.3, sx, 2.42, d / 2 + 0.08);          // عتب
+    // باب غاطس في نص كل تاني دكان
+    if (s2 % 2 === 0) G.box(M.iron, 0.95, 2.0, 0.16, sx + sw * 0.28, 1.0, d / 2 - 0.01);
+    // لافتة بارزة فوق الدكان بإطار
+    const signM = (s2 % 3 === 0) ? awnM : M.awnCols[(ti + s2) % M.awnCols.length];
+    G.box(M.trim, sw - 0.35, 0.72, 0.22, sx, 3.02, d / 2 + 0.16);
+    G.box(signM, sw - 0.55, 0.52, 0.1, sx, 3.02, d / 2 + 0.3);
+    // مظلة قماش
+    G.box(awnM, sw - 0.5, 0.08, 1.05, sx, 2.62, d / 2 + 0.6);
+  }
+  // أعمدة بين الدكاكين
+  for (let s3 = 0; s3 <= nShops; s3++) {
+    G.box(M.trim, 0.34, 2.9, 0.3, -w / 2 + sw * s3, 1.45, d / 2 + 0.1);
+  }
 
   /* ===== تفاصيل تخلي العمارة عمارة مش مكعب ===== */
   const hv = Math.abs(Math.sin(x * 12.9898 + z * 78.233) * 43758.5453) % 1;
@@ -2254,4 +2275,4 @@ if (window.visualViewport) window.visualViewport.addEventListener('resize', func
 
 </script>
 </body>
-                    </html>
+                                   </html>
