@@ -1971,8 +1971,8 @@ function mergeModelParts(root) {
   // 10-d31-rickshaw.glb هو الموديل اللي محمد اختاره (بودي أخضر + شريط أصفر + كابينة سودة + كراسي بني).
   // 11-d32-tuk.glb و 32-tuk.glb عربيات تانية خالص.
   // موديل CC0 من Mint على الـCDN بتاعهم (CORS مفتوح، immutable)، ولو وقع نرجع للملف المحلي
-  const TUK_FILE = 'https://cdn.mint.gg/owned-artifacts/ac31c37e78c0bcc5af1b7a5f1066529ac9cc0fe09e390e2da34b03773446df6f';
-  const TUK_FALLBACK = '10-d31-rickshaw.glb';
+  const TUK_FILE = 'tuk-model.glb';
+  const TUK_FALLBACK = 'https://cdn.mint.gg/owned-artifacts/ac31c37e78c0bcc5af1b7a5f1066529ac9cc0fe09e390e2da34b03773446df6f';
   let tukTriedFallback = false;
   let modelLoaded = false;
   function loadModel() {
